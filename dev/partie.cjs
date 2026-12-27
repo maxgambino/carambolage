@@ -1,0 +1,12 @@
+// joue une épreuve et la photographie à chaque étape : node partie.cjs <épreuve 0-3> <préfixe> [largeur hauteur tactile] [images par seconde]
+const [n, pre, w = 960, h = 540, touch = 0, dt = 4] = process.argv.slice(2);
+require('./shot.cjs')(async (p, shot) => {
+  await p.evaluate(([n, touch]) => { document.querySelectorAll('.layer').forEach(e => e.style.transition = 'none'); if (+touch) document.body.classList.add('touch'); let a = 7; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; T.niveau(+n); T.jouer(); window.t = 0; window.pr = {}; }, [n, touch]);
+  const K = (k, c, o) => p.evaluate(([k, c, o]) => dispatchEvent(new KeyboardEvent(o ? 'keydown' : 'keyup', { key: k, code: c })), [k, c, o]); const voir = { intro: [1.4, 4.2], compte: [.5, 2.4, 2.96], run: [1.5, 3.5, 5, 6, 6.6, 7, 7.3, 7.6, 7.9, 8.2, 8.5, 9], crash: [.3, .9, 1.8, 3.2, 5, 7, 9, 11, 13, 15, 17, 20, 23, 26, 30, 34], bilan: [.6, 1.6, 2.8, 4, 5.4, 7, 8.4, 9.6, 11, 12.5, 14, 15.5, 17, 18.5], end: [1] }; if (process.env.V) for (const k in voir) if (k !== 'end' && !process.env.V.includes(k)) voir[k] = []; let i = 0, etat = '', q = [], boum = 0;
+  for (let g = 0; g < 9000 / dt; g++) {
+    const r = await p.evaluate(dt => { for (let i = 0; i < dt; i++) { T.frame(1 / 60); t += 1 / 60; } return [T.G.state, T.G.t, T.G.det, T.G.wrecks, T.G.booms, T.G.score, T.G.tient, T.G.over]; }, +dt); if (r[0] !== etat) { etat = r[0]; q = voir[etat].slice(); }
+    if (etat === 'compte' && r[1] > 2.7 && !boum) { boum = 1; await K(' ', 'Space', 1); await K(' ', 'Space', 0); } if (etat === 'crash' && r[2] > 0 && r[6] <= .9) { await K('e', 'KeyE', 1); await K('e', 'KeyE', 0); if (!process.env.V || process.env.V.includes('crash')) q = [.05, .5, 1.2, 2.2, 3.4, 5, 7, 9, 11, 13, 15, 18].map(x => r[1] + x); }
+    const T_ = etat === 'end' ? r[7] : r[1]; if (q.length && T_ >= q[0]) { q.shift(); await p.evaluate(() => { T.render(); }); console.log(i, r.map(x => typeof x === 'number' ? +x.toFixed(1) : x).join(' ')); await shot(`${pre}${String(i++).padStart(2, '0')}`); if (etat === 'end') break; }
+  }
+  console.log(await p.evaluate(() => `${t.toFixed(0)}s total ${Math.round(T.G.total)} brut ${Math.round(T.G.score)} cash ${T.G.cash} ×${T.G.mult} épaves ${T.G.wrecks} explosions ${T.G.booms} débord ${document.documentElement.scrollWidth - innerWidth}`));
+}, { w: +w, h: +h, touch: !!+touch });

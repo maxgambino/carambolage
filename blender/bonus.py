@@ -74,10 +74,11 @@ for e in R:
     e.select_set(True); [c.select_set(True) for c in e.children]
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,'bonus.glb'),export_format='GLB',use_selection=True,export_apply=True,export_texcoords=False,export_animations=False,export_yup=True)
 print('OK bonus',{e.name:sum(len(c.data.polygons) for c in e.children) for e in R})
-# planche de contrôle
-if os.environ.get('VUE'):
-    sc=bpy.context.scene
-    for i,e in enumerate(R): e.location=((i%4)*2.6-3.9,0,-(i//4)*2.7+1.35); e.rotation_euler=(0,0,.45)
-    c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=11; o=bpy.data.objects.new('c',c); o.location=(0,-12,0); o.rotation_euler=(math.pi/2,0,0); link(o); sc.camera=o
-    w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.5,.55,.62,1); l=bpy.data.lights.new('l','SUN'); l.energy=4; o=bpy.data.objects.new('l',l); o.rotation_euler=(.9,.2,.4); link(o)
-    sc.render.engine='CYCLES'; sc.cycles.samples=32; sc.render.resolution_x=1100; sc.render.resolution_y=560; sc.render.filepath=os.path.abspath('../out/bonus.png'); bpy.ops.render.render(write_still=True)
+# icônes de l'interface : les mêmes modèles, de face, sur fond transparent -> tex/bonus.webp (8 cases de 128)
+sc=bpy.context.scene; n=len(R)
+for i,e in enumerate(R): e.location=((i-(n-1)/2)*2.6,0,0); e.rotation_euler=(0,0,.12)
+c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=2.6*n; o=bpy.data.objects.new('c',c); o.location=(0,-12,0); o.rotation_euler=(math.pi/2,0,0); link(o); sc.camera=o
+w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.75,.8,.9,1); l=bpy.data.lights.new('l','SUN'); l.energy=5; o=bpy.data.objects.new('l',l); o.rotation_euler=(.9,.2,.4); link(o)
+sc.render.engine='CYCLES'; sc.cycles.samples=48; sc.render.film_transparent=True; sc.view_settings.view_transform='Standard'; sc.render.resolution_x=128*n; sc.render.resolution_y=128; sc.render.image_settings.color_mode='RGBA'; sc.render.filepath=os.path.abspath('../out/bonus.png'); bpy.ops.render.render(write_still=True)
+from PIL import Image
+Image.open('../out/bonus.png').save(os.path.join(OUT,'tex','bonus.webp'),quality=88); print('OK icones',[e.name for e in R])

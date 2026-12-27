@@ -32,6 +32,8 @@ export class Director {
       if (!this.clear(tgt, d_, skip)) continue; if (e.a && !e.boom && e.a.pos.distanceTo(tgt) > 5 && !this.clear(b_.copy(e.a.pos).setY(1.2), d_, skip)) s -= 2; s -= Math.abs(Math.hypot(d_.x - tgt.x, d_.z - tgt.z) - big) * .06; if (s > best.s) { best.s = s; best.p = d_.clone(); }
     } return best.p;
   }
+  /** dernier plan : vue d'ensemble sur le plus gros tas, pendant le compte à rebours de fin */
+  final() { const c = new V3(); let n = 0; for (const v of this.fleet().list) if (v.wrecked && Math.hypot(v.pos.x, v.pos.z) < 45) { const w = v.exploded || v.player ? 3 : 1; c.addScaledVector(v.pos, w); n += w; } if (!n) return; c.divideScalar(n); if (Math.abs(c.x) > 9 && Math.abs(c.z) > 9) Math.abs(c.x) < Math.abs(c.z) ? c.x = 0 : c.z = 0; c.y = 1; if (this.start({ at: c, s: 5, t: 0 }, 'crane')) { this.shot.end = 6; this.next = 9; } }
   start(e, kind) {
     const s = { e, kind, t: 0, at: e.at.clone(), end: 0, hit: false, fov: 44, seed: rand(100) };
     if (kind === 'chase') { const v = e.a; s.end = e.t + 1.9; s.fov = 62; this.pos.set(v.pos.x - v.vel.x / v.vel.length() * (v.hl + 4.4), v.S.cab[3] + .75, v.pos.z - v.vel.z / v.vel.length() * (v.hl + 4.4)); if (!this.street(this.pos)) return false; }
@@ -41,10 +43,10 @@ export class Director {
   /** renvoie true si le réalisateur tient la caméra ; false : caméra de la voiture du joueur */
   update(rdt, G, P, busy) {
     if (this.hot) this.hot.t += rdt; const s = this.shot; if (busy) { this.shot = null; this.idle = -.6; return false; }
-    if (s) { s.t += rdt; if (s.t >= s.end || s.t > 6) { this.shot = null; this.idle = 0; this.next = 0; } }
+    if (s) { s.t += rdt; if (s.t >= s.end || s.t > 6.5) { this.shot = null; this.idle = 0; this.next = 0; } }
     if ((this.next -= rdt) <= 0 && G.state === 'crash') {
       this.next = .12; const E = this.scan(P, G.fuses), e = E[0], cur = this.shot; if (e) this.idle = Math.max(this.idle, .01); const own = this.idle > (this.cuts ? .7 : 1.3);
-      if (e && (cur ? (cur.hit || cur.kind === 'crane' || cur.kind === 'detail') && cur.t > 1.35 && e.s > 11 : own && e.s > 9)) for (const q of E.slice(0, 3)) { const kind = q.a && q.b && !q.a.wrecked && q.t > .75 && Math.random() < .4 ? 'chase' : 'side'; if (this.start(q, kind) || this.start(q, 'side')) break; }
+      if (e && (cur ? (cur.hit || cur.kind === 'crane' || cur.kind === 'detail') && cur.t > 1.9 && e.s > 11 : own && e.s > 9)) for (const q of E.slice(0, 3)) { const kind = q.a && q.b && !q.a.wrecked && q.t > .75 && Math.random() < .4 ? 'chase' : 'side'; if (this.start(q, kind) || this.start(q, 'side')) break; }
       else if (!cur && this.idle > 3) { const W = this.fleet().list.filter(v => v.wrecked && !v.player); if (W.length) { if (this.wide = !this.wide) { const c = new V3(); W.forEach(v => c.add(v.pos)); c.divideScalar(W.length); c.x = clamp(c.x, -30, 30); c.z = clamp(c.z, -45, 20); c.y = 1; if (Math.abs(c.x) > 9 && Math.abs(c.z) > 9) c.z = 0; this.start({ at: c, s: 5, t: 0 }, 'crane'); } else { const v = W.sort((a, b) => (b.exploded ? 2 : 0) + b.vel.length() * .4 + rand(1.5) - (a.exploded ? 2 : 0) - a.vel.length() * .4)[0]; this.start({ at: v.pos.clone(), a: v, s: 5, t: 0 }, 'detail'); } } }
     }
     if (!this.shot) { this.idle += rdt; return false; }
