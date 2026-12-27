@@ -44,13 +44,14 @@ Python 3.11, puis :
 pip install -r requirements.txt
 ```
 
-Chaque script de `blender/` se lance séparément, par exemple `python cars.py` depuis ce dossier. Trois raccourcis enchaînent les étapes :
+Chaque script de `blender/` se lance séparément, par exemple `python cars.py` depuis ce dossier. Quatre raccourcis enchaînent les étapes :
 
 - `tout.sh` : tous les véhicules, en version détaillée et en version allégée pour le lointain
+- `choc.sh` : les crash-tests simulés (avant, arrière, côté, toit) et leur transfert aux modèles, à relancer après `tout.sh` (environ 5 minutes ; `choc.sh transfert` reprend les calculs déjà faits)
 - `cuire.sh` : la ville, puis le calcul de la lumière dans la rue et sur les façades
 - `feu.sh` : simulation puis rendu des explosions et des flammes (15 à 25 minutes sur 4 cœurs)
 
-`interiors.py` fabrique l'intérieur des boutiques et des appartements visibles derrière les vitres. Certains scripts contiennent des chemins absolus (`/home/user/carambolage`) à adapter.
+`tole.py` froisse la feuille de tôle qui sert de relief aux carrosseries abîmées, `eclats.py` fabrique les débris et les fissures du pare-brise. `interiors.py` fabrique l'intérieur des boutiques et des appartements visibles derrière les vitres. Certains scripts contiennent des chemins absolus (`/home/user/carambolage`) à adapter.
 
 ## Tests
 
@@ -66,6 +67,10 @@ Pour contrôler l'image et le son :
 
 - `node vues.cjs v 0,1,5` : la rue depuis des points fixes
 - `node car.cjs p sedan bus` : portraits de véhicules
+- `node choc.cjs k 0,1,2,3,4` : crash-tests vus de près
+- `node capot.cjs c sedan` : le compartiment moteur, capot retiré
+- `node etir.cjs 2` : cherche les triangles étirés après une partie
+- `node detail.cjs` : répartition des triangles dans un gros carambolage
 - `node boule.cjs z` : une explosion image par image
 - `node feu.cjs w` : une voiture en feu
 - `node poids.cjs` : nombre de triangles affichés

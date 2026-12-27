@@ -220,8 +220,11 @@ def disc(b, S, x, z, r, off, mi, dome=0., n=18):
         q = (k+1) % n; face(b, [base[k], base[q], R[0][q], R[0][k]], u*math.cos(k/n*math.tau)+v*math.sin(k/n*math.tau), mi); face(b, [R[0][k], R[0][q], R[1][q], R[1][k]], nn, mi); face(b, [R[1][k], R[1][q], cc], nn, mi)
 def blob(b, c, s, mi, lv=2, sq=.55):
     """coque arrondie (cube lissé)"""
-    q = bmesh.ops.create_cube(b, size=1); vs = q['verts']; es = list({e for v in vs for e in v.link_edges}); before = set(b.verts)-set(vs)
-    bmesh.ops.subdivide_edges(b, edges=es, cuts=2**lv-1, use_grid_fill=True); vs = [v for v in b.verts if v not in before]
+    t = bmesh.new(); bmesh.ops.create_cube(t, size=1); bmesh.ops.subdivide_edges(t, edges=t.edges[:], cuts=2**lv-1, use_grid_fill=True)
+    me = bpy.data.meshes.new('blob'); t.to_mesh(me); t.free(); 
+    for v in b.verts: v.tag = True                       # l'ordre des sommets n'est pas garanti : on repère les nouveaux
+    b.from_mesh(me); bpy.data.meshes.remove(me); vs = [v for v in b.verts if not v.tag]; assert len(vs) == 6*4**lv+2, len(vs)
+    for v in b.verts: v.tag = False
     for v in vs:
         p = v.co*2; l = (abs(p.x)**4+abs(p.y)**4+abs(p.z)**4)**.25; sp = p/l; v.co = Vector((sp.x*s[0]/2+c[0], sp.y*s[1]/2+c[1], sp.z*s[2]/2+c[2]))
     for f in {f for v in vs for f in v.link_faces}: f.material_index = mi
@@ -426,8 +429,17 @@ def car(name, P):
     vs = blob(b, (0, fw-.24, belt(fw)-.05), (hw*1.72, .5, .2), 2, 2); blob(b, (-.42*hw, fw-.3, belt(fw)+.02), (.34, .26, .14), 2, 1)
     box(b, (0, fw-.52, belt(fw)-.16), (.26, .1, .22), 4, .03, 2); box(b, (0, fw-.95, low_+.3), (.2, .9, .26), 2, .05, 2)
     if P.get('engine', True):
-        ez = belt(wb_f); box(b, (0, wb_f+.05, ez-.27), (.55, .5, .24), 1, .03, 2); box(b, (0, wb_f+.02, ez-.13), (.44, .42, .07), 4, .025, 2)
-        for k in (-.12, .12): box(b, (k, wb_f+.02, ez-.09), (.05, .36, .02), 1, .008)
+        ez = belt(wb_f); box(b, (0, wb_f+.05, ez-.27), (.55, .5, .24), 5, .03, 2); box(b, (0, wb_f+.02, ez-.13), (.44, .42, .07), 4, .025, 2)
+        for k in (-.12, .12): box(b, (k, wb_f+.02, ez-.09), (.05, .36, .02), 5, .008)
+        for k in range(6): box(b, (-.22+k*.088, wb_f-.19, ez-.2), (.05, .1, .05), 5, .012)                                   # collecteur
+        for sd in (-1, 1): cyl(b, (sd*hw*.68, wb_f+.02, ez-.1), .1, .12, 'Z', 0, 14); cyl(b, (sd*hw*.68, wb_f+.02, ez-.03), .035, .03, 'Z', 5, 10)   # têtes d'amortisseur
+        for q, r in (((-.2, .28), .07), ((.05, .3), .05), ((.2, .27), .06)): cyl(b, (q[0], wb_f+q[1], ez-.24), r, .04, 'Y', 5, 16)   # poulies
+        def tuyau(P_, r, m):
+            for a, c in zip(P_, P_[1:]):
+                a, c = Vector(a), Vector(c); d = c-a; q = bmesh.ops.create_cone(b, cap_ends=True, segments=8, radius1=r, radius2=r, depth=d.length*1.08, matrix=Matrix.Translation((a+c)/2) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+                for f in {f for v in q['verts'] for f in v.link_faces}: f.material_index = m
+        tuyau([(-.15, Lf-.42, ez-.1), (-.2, wb_f+.42, ez-.06), (-.12, wb_f+.26, ez-.12)], .026, 4); tuyau([(hw*.55, wb_f+.1, ez-.14), (hw*.4, wb_f-.12, ez-.06), (.12, wb_f-.16, ez-.08)], .034, 2); tuyau([(hw*.5, wb_f+.33, ez-.08), (.1, wb_f+.33, ez-.13), (-hw*.5, wb_f+.25, ez-.12)], .012, 4)
+        blob(b, (-hw*.52, wb_f+.28, ez-.16), (.2, .2, .2), 2, 2)
         box(b, (hw*.55, wb_f+.25, ez-.19), (.2, .26, .18), 4, .01); cyl(b, (-hw*.5, wb_f-.1, ez-.16), .09, .14, 'Z', 1); box(b, (0, Lf-.4, (zb(Lf)+top(Lf-.4))/2), (hw*1.2, .06, (top(Lf-.4)-zb(Lf))*.66), 1)
     sy = ws0-P.get('seatY', .98); sz = low_+.33
     for row in P.get('seats', (0, -.88)):
@@ -437,7 +449,7 @@ def car(name, P):
             zh = min(sz+.78, top(sy+row-.38)-.12); blob(b, (sx*hw, sy+row-.39, zh), (.25, .11, .17), 3, 1)
     torus(b, Matrix.Translation((-.42*hw, fw-.56, belt(fw)-.03)) @ Matrix.Rotation(math.radians(66), 4, 'X'), .18, .014, 2); cyl(b, (-.42*hw, fw-.5, belt(fw)-.05), .05, .1, 'Y', 2, 10)
     for y in (wb_f, wb_r): cyl(b, (0, y, WR), .05, hw*1.6, 'X', 1, 8)
-    from_bm(b, 'chassis', ['inner', 'steel', 'trim', 'cloth', 'black'], root, 40)
+    from_bm(b, 'chassis', ['inner', 'steel', 'trim', 'cloth', 'black', 'rim'], root, 40)
     # --- face avant
     MT = ['black', 'chrome', 'trim', 'lens', 'plate', 'paint', 'blue', 'dark', 'tlens', 'white']; bF, bR, det, lf, lr = [bmesh.new() for _ in range(5)]
     ease = lambda u: .5-.5*math.cos(math.pi*u)

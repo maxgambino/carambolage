@@ -42,3 +42,11 @@ D['diesel']=boucle('diesel',lire('3-128160-A',.2,4.9),k=72); D['ralenti']=boucle
 for i in (0,3): x=lire(f'racing-car~loop_{i}',fi=.0001,fo=.0002); D[f'course{i}']=len(x)/SR; q=int(.12*SR); x=np.tile(x,3); m=D[f'course{i}']; ecrire(f'course{i}',x[int(m*SR)-q:int(2*m*SR)+q],fo=0,sat=.6,k=96)
 ecrire('demarrage',lire('car-engine~generic_car_startengine',g=1),k=72,fo=.2); print('durées',{k:round(v,4) for k,v in D.items()})
 D['rue']=boucle('rue',lire('gatve',0,14,lo=60),f=2.,k=64); print('rue',D['rue'])
+# version 4 : tôle qui racle, se plie et retombe (sources « v4 » : 68 Workshop Sounds et 31 pings, bart, CC0)
+def lisse(x,f=.25):   # niveau égalisé pour une boucle sans à-coups
+    n=int(f*SR); e=np.sqrt(np.convolve(x*x,np.ones(n)/n,'same')+1e-6); return x/(e+.15*e.max())
+D['racle']=boucle('racle',lisse(lire('workshop_-_dragging_metal',.4,12.6,rate=.86,lo=90))/8,f=.6,k=80); print('racle',D['racle'])
+for i,(a,b,r,c) in enumerate([(3.6,5.3,.5,'100-cc0-me~metal_sheet_03'),(6.6,8.2,.44,'100-cc0-me~metal_sheet_01'),(9.2,11.4,.55,'100-cc0-me~metal_sheet_02')]):
+    ecrire(f'pli{i}',mix(2.6,(0,lire('workshop_-_dragging_metal',a,b,rate=r,g=1,lo=70,hi=5200,fi=.02,fo=1.)),(0,lire(c,rate=.42,g=.7,hi=4200)),(.09,lire('workshop_-_scrapes',1.2,2.4,rate=.5,g=.4,fo=.5)),(0,lire('metal-impa~thud3',rate=.32,g=1.1,hi=260))),sat=1.8,k=88,fo=.6)
+for i,L in enumerate([[('loud_clatter',.85),('metal_drop_3',.8),('jingle5',.9)],[('metal_clatter',.8),('metal_drop.',.75),('clatter.',.9)],[('tool_clatter',.8),('jingle3',.85),('metal_drop_2',.8)]]):
+    ecrire(f'retombe{i}',mix(2.,*[(t,lire('workshop_-_'+n.replace('.','.w')[:-2] if n.endswith('.') else 'workshop_-_'+n,rate=r,g=g)) for (n,r),t,g in zip(L,(0,.28,.55),(1,.6,.45))]),k=72,fo=.3)
