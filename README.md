@@ -73,6 +73,7 @@ Pour contrôler l'image et le son :
 - `node detail.cjs` : répartition des triangles dans un gros carambolage
 - `node boule.cjs z` : une explosion image par image
 - `node feu.cjs w` : une voiture en feu
+- `node chaine.cjs <graine> <rien|boum|citerne|pompe>` : la cause de chaque départ de feu et de chaque explosion
 - `node poids.cjs` : nombre de triangles affichés
 - `node son.cjs` : lecture et niveau de chaque bruitage
 
@@ -81,3 +82,7 @@ Pour contrôler l'image et le son :
 ## Bibliothèques incluses
 
 Three.js (licence MIT) et Rapier (licence Apache 2.0). Les textes sont dans `web/lib/`.
+
+## Le feu et la réaction en chaîne
+
+`web/js/feu.js` : un choc froisse, fume et peut percer un réservoir, mais n'allume jamais rien. Les seules sources sont la détonation du joueur, la citerne éventrée et les pompes de la station. Ensuite la chaleur passe d'un véhicule à l'autre selon la distance de tôle à tôle, le type de véhicule et son état : tout saute au cœur d'une grosse explosion, plus loin ça prend feu, et une voiture ordinaire n'emporte sa voisine que si celle-ci fuit ou a déjà chauffé.
