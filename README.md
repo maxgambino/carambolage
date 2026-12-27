@@ -26,6 +26,8 @@ Puis ouvrir http://localhost:8000.
 
 Le turbo se gagne en prenant des risques : frôler, rouler à contresens, déraper, rester dans l'aspiration. Pousser un rival dans un mur, dans le trafic ou à la mer compte comme un takedown : le turbo se remplit et la réserve s'agrandit. Même accidenté, on peut diriger sa carcasse vers un rival.
 
+La voiture suit la route seule : on ne gère que la gauche, la droite et le turbo. Les chocs plient la tôle et arrachent des pièces, mais seuls un vrai face-à-face, un poids lourd pris à pleine vitesse ou un mur percuté de front provoquent un accident (`mortel` et `encaisse` dans `web/js/course.js`).
+
 Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
 
 ### Carambolage
