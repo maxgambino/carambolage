@@ -4,9 +4,9 @@ import bpy, sys, os, math, json, random
 import numpy as np
 from mathutils import Vector, Matrix
 A=os.path.abspath('../web/assets'); BL=os.path.abspath('../out/blend'); MODE=sys.argv[1]
-SUN_EL,SUN_AZ=math.radians(26),math.radians(263)     # azimut boussole : ouest-sud-ouest
+SUN_EL,SUN_AZ=math.radians(37),math.radians(216)     # azimut boussole : sud-ouest, prend l'avenue en enfilade
 SUN_DIR=Vector((math.sin(SUN_AZ)*math.cos(SUN_EL),math.cos(SUN_AZ)*math.cos(SUN_EL),math.sin(SUN_EL)))
-SUN_COL,SUN_E=(1.0,.76,.50),10.5
+SUN_COL,SUN_E=(1.0,.83,.64),11.5
 R,SW=11.0,4.6; B=R+SW                                 # demi-chaussée, trottoir, alignement des façades
 Y0,Y1,X0,X1=-330.,250.,-270.,270.
 KERB=.15
@@ -58,11 +58,17 @@ def mat(n,c,r=.8,me=0,em=None,es=0,tex=None):
     if em: b.inputs['Emission Color'].default_value=(*em,1); b.inputs['Emission Strength'].default_value=es
     MATS[n]=m
 # préfixe = texture côté jeu : pl_ enduit, br_ brique, pv_ pavés, as_ asphalte
-WALLS={'pl_creme':(.74,.63,.47),'pl_ocre':(.66,.42,.22),'pl_rose':(.66,.41,.33),'pl_blanc':(.78,.75,.69),'pl_gris':(.42,.42,.42),'pl_bleu':(.36,.45,.52),'br_rouge':(.37,.19,.14),'br_brun':(.27,.2,.16)}
+WALLS={'pl_creme':(.74,.63,.47),'pl_ocre':(.66,.42,.22),'pl_rose':(.66,.41,.33),'pl_blanc':(.78,.75,.69),'pl_gris':(.42,.42,.42),'pl_bleu':(.36,.45,.52),'br_rouge':(.37,.19,.14),'br_brun':(.27,.2,.16),'pt_creme':(.66,.59,.47),'pt_dore':(.63,.52,.37),'pt_gris':(.52,.49,.44),'pl_mitoyen':(.5,.47,.42)}
+BOIS=['bois_v','bois_r','bois_b','bois_n','bois_c','bois_m']
 def materials():
     for k,c in WALLS.items(): mat(k,c,.85)
     mat('pl_pierre',(.6,.56,.49),.8); mat('pl_beton',(.45,.44,.42),.85); mat('toit',(.13,.13,.135),.9)
-    mat('vitre',(.02,.028,.032),.05); mat('vitre_store',(.55,.52,.46),.25); mat('vitre_lum',(.5,.3,.14),.2,0,(1,.55,.22),1.1); mat('vitrine',(.02,.024,.027),.04)
+    mat('vitrine',(.02,.024,.027),.04)
+    for k in range(16):                                                # un vitrage par intérieur (voir interiors.py), allumé ou non
+        mat(f'verre{k}L',(.03,.03,.03),.05,0,(1,.76,.5),.55 if k<8 else .35); mat(f'verre{k}N',(.02,.024,.027),.05)
+    for n,c in dict(bois_v=(.03,.11,.075),bois_r=(.24,.025,.022),bois_b=(.025,.06,.14),bois_n=(.022,.022,.024),bois_c=(.42,.37,.27),bois_m=(.16,.07,.03)).items(): mat(n,c,.38)
+    mat('zinc',(.34,.37,.41),.42,.35); mat('zincf',(.22,.24,.27),.45,.4); mat('ardoise',(.075,.082,.095),.5); mat('tl_tuile',(.4,.165,.085),.8); mat('fer',(.018,.02,.022),.5,.3); mat('laiton',(.6,.42,.16),.3,.9); mat('ombre',(.02,.022,.022),.8); mat('garde',(.16,.2,.21),.12)
+    mat('volet_g',(.42,.43,.42),.55); mat('volet_w',(.7,.69,.65),.5)
     mat('cadre_b',(.72,.71,.68),.5); mat('cadre_n',(.035,.037,.04),.4); mat('metal',(.32,.33,.34),.42,.9); mat('volet_v',(.08,.2,.16),.6); mat('volet_b',(.13,.22,.33),.6)
     for i,c in enumerate([(.42,.035,.03),(.03,.13,.2),(.05,.17,.1),(.55,.33,.05),(.05,.05,.055),(.3,.06,.16)]): mat(f'ens{i}',c,.45)
     mat('lettre',(.9,.88,.82),.4,0,(1,.93,.8),.9); mat('neon_v',(.05,.6,.2),.4,0,(.08,1,.35),3.5)
@@ -75,78 +81,180 @@ def text(s,size,loc,rotz,m,ext=0,align='CENTER',maxw=None):
     if maxw and o.dimensions.x>maxw: c.size=size*maxw/o.dimensions.x
     o.rotation_euler=(math.pi/2,0,rotz); o.location=loc; c.materials.append(MATS[m]); dg=bpy.context.evaluated_depsgraph_get(); dg.update()
     me=bpy.data.meshes.new_from_object(o.evaluated_get(dg)); me.transform(o.matrix_world); bpy.data.objects.remove(o); q=bpy.data.objects.new('txt',me); bpy.context.scene.collection.objects.link(q); return q
-SHOPS=['BOULANGERIE','CAFÉ DE LA GARE','PHARMACIE','TABAC PRESSE','LIBRAIRIE','BRASSERIE LE PHARE','OPTIQUE','PRIMEUR','HÔTEL DU PORT','COIFFURE','GARAGE MODERNE','CINÉMA REX','FLEURISTE','QUINCAILLERIE','PIZZERIA ROMA','LAVERIE','ASSURANCES','AUTO-ÉCOLE']
-rnd.shuffle(SHOPS); shop_i=[0]; TXT=[]; NEAR=lambda x,y: max(0,min(abs(x),abs(y))-30)+max(0,max(abs(x),abs(y))-30) 
-def building(M,ox,oy,ux,uy,w,depth,floors,style,near):
-    """façade : origine (ox,oy) au pied gauche vu de la rue, u = direction le long de la façade, la normale regarde la rue"""
-    nx,ny=uy,-ux; wall,frame,win,shut=style; fh=3.25; gh=4.2; H=gh+fh*floors; nb=max(2,round(w/3.1)); bw=w/nb
-    P=lambda a,d,z:(ox+ux*a+nx*d,oy+uy*a+ny*d,z)
-    def q(a0,a1,z0,z1,d,m,s=3.): M.quad(P(a0,d,z0),P(a1,d,z0),P(a1,d,z1),P(a0,d,z1),m,[(a0/s,z0/s),(a1/s,z0/s),(a1/s,z1/s),(a0/s,z1/s)])
-    def bx(a0,a1,d0,d1,z0,z1,m):
+LV=dict(props=[],boxes=[],R=R,SW=SW,sun=list(SUN_DIR),sunColor=SUN_COL,sunE=SUN_E,ramp=None,lanes=[1.95,5.45,8.95])
+def prop(t,x,y,rot=0,**k): LV['props'].append(dict(t=t,x=round(x,3),y=round(y,3),r=round(rot,3),**k))
+def solid(x0,x1,y0,y1,z0,z1): LV['boxes'].append([round(v,3) for v in (x0,x1,y0,y1,z0,z1)])
+KIND={'BOULANGERIE':0,'CAFÉ DE LA GARE':1,'PHARMACIE':2,'TABAC PRESSE':3,'LIBRAIRIE':3,'BRASSERIE LE PHARE':1,'OPTIQUE':2,'PRIMEUR':5,'HÔTEL DU PORT':7,'COIFFURE':6,'PRÊT-À-PORTER':4,'BISTROT DU COIN':1,'FLEURISTE':5,'CHAUSSURES':4,'PIZZERIA ROMA':7,'ÉPICERIE FINE':5,'SALON DE THÉ':7,'BOUTIQUE':4,'BOUQUINISTE':3,'BARBIER':6,'PARFUMERIE':2,'TRAITEUR':0}
+SHOPS=list(KIND); rnd.shuffle(SHOPS); shop_i=[0]; TXT=[]
+def facade(M,ox,oy,ux,uy,w,floors,S,near,shops=True):
+    """façade : origine au pied gauche vu de la rue, u = direction le long de la façade, la normale regarde la rue"""
+    nx,ny=uy,-ux; wall,frame,win,shut,typ=S['wall'],S['frame'],S['win'],S['shut'],S['typ']; fh=S['fh']; gh=4.3; H=gh+fh*floors; nb=max(2,round(w/S['bay'])); bw=w/nb; hau=typ=='hau'; lod=near<150; fin=near<75
+    P=lambda a,d,z:(ox+ux*a+nx*d,oy+uy*a+ny*d,z); trim=S['trim']; ang=math.atan2(uy,ux)
+    def q(a0,a1,z0,z1,d,m,s=None): s=s or (1.92 if m[:3]=='br_' else 3.); M.quad(P(a0,d,z0),P(a1,d,z0),P(a1,d,z1),P(a0,d,z1),m,[(a0/s,z0/s),(a1/s,z0/s),(a1/s,z1/s),(a0/s,z1/s)])
+    def bx(a0,a1,d0,d1,z0,z1,m,under=True):
         q(a0,a1,z0,z1,d1,m)
         for a,(e0,e1) in ((a0,(d0,d1)),(a1,(d1,d0))): M.quad(P(a,e0,z0),P(a,e1,z0),P(a,e1,z1),P(a,e0,z1),m,[(e0/3,z0/3),(e1/3,z0/3),(e1/3,z1/3),(e0/3,z1/3)])
-        M.quad(P(a0,d1,z1),P(a1,d1,z1),P(a1,d0,z1),P(a0,d0,z1),m); M.quad(P(a0,d0,z0),P(a1,d0,z0),P(a1,d1,z0),P(a0,d1,z0),m)
+        M.quad(P(a0,d1,z1),P(a1,d1,z1),P(a1,d0,z1),P(a0,d0,z1),m)
+        if under: M.quad(P(a0,d0,z0),P(a1,d0,z0),P(a1,d1,z0),P(a0,d1,z0),m)
     def hole(a0,a1,z0,z1,h0,h1,y0,y1,m,dp):
         for r in ((a0,a1,z0,y0),(a0,a1,y1,z1),(a0,h0,y0,y1),(h1,a1,y0,y1)):
             if r[1]-r[0]>.01 and r[3]-r[2]>.01: q(*r,0,m)
         M.quad(P(h0,0,y0),P(h0,-dp,y0),P(h0,-dp,y1),P(h0,0,y1),m); M.quad(P(h1,-dp,y0),P(h1,0,y0),P(h1,0,y1),P(h1,-dp,y1),m); M.quad(P(h0,-dp,y1),P(h1,-dp,y1),P(h1,0,y1),P(h0,0,y1),m); M.quad(P(h0,0,y0),P(h1,0,y0),P(h1,-dp,y0),P(h0,-dp,y0),m)
-    def glass(a0,a1,z0,z1,d,m,fr,mull,trans):
-        j=[rnd.uniform(-.02,.02) for _ in range(4)]; M.quad(P(a0,d+j[0],z0),P(a1,d+j[1],z0),P(a1,d+j[2],z1),P(a0,d+j[3],z1),m)
-        t=.06; e=d+.05
-        for r in ((a0,a1,z0,z0+t),(a0,a1,z1-t,z1),(a0,a0+t,z0,z1),(a1-t,a1,z0,z1)): q(*r,e,fr)
-        for k in range(1,mull+1): x=a0+(a1-a0)*k/(mull+1); q(x-.03,x+.03,z0,z1,e,fr)
-        for z in trans: q(a0,a1,z-.025,z+.025,e,fr)
-    lod=near<150
-    # rez-de-chaussée commerçant
-    k=0
+    def glass(a0,a1,z0,z1,d,m,fr,mull,trans,t=.06):
+        j=[rnd.uniform(-.008,.008) for _ in range(3)]; j.append(j[0]+j[2]-j[1]); L=a1-a0; Z=z1-z0; M.quad(P(a0,d+j[0],z0),P(a1,d+j[1],z0),P(a1,d+j[2],z1),P(a0,d+j[3],z1),m,[(0,0),(L,0),(L,Z),(0,Z)])
+        e=d+.05
+        for r in ((a0,a1,z0,z0+t*1.3),(a0,a1,z1-t,z1),(a0,a0+t,z0,z1),(a1-t,a1,z0,z1)): q(*r,e,fr)
+        for k in range(1,mull+1): x=a0+L*k/(mull+1); q(x-t*.55,x+t*.55,z0,z1,e+.01,fr)
+        for z in trans: q(a0,a1,z-t*.4,z+t*.4,e,fr)
+    def rail(a0,a1,d,z,h=.95,step=.13):
+        """garde-corps en fer forgé"""
+        bx(a0,a1,d-.03,d+.02,z+h-.05,z+h,'fer',False); bx(a0,a1,d-.015,d+.01,z+.06,z+.1,'fer',False); q(a0,a1,z+h*.72,z+h*.75,d,'fer')
+        for i in range(int((a1-a0)/step)+1):
+            x=a0+i*step; q(x-.009,x+.009,z,z+h,d,'fer')
+            if fin and i%2==0 and x+step<a1: q(x+step*.25,x+step*.75,z+h*.38,z+h*.5,d,'fer')
+    # --- rez-de-chaussée
+    k=0; first=True; gm=trim if hau or typ=='bri' else wall
     while k<nb:
-        n=min(nb-k,rnd.choice((2,2,3))); n=nb-k if nb-k-n==1 else n; a0,a1=k*bw,(k+n)*bw; col=f'ens{rnd.randrange(6)}'; door=rnd.random()<.18
-        if door: hole(a0,a1,0,gh,(a0+a1)/2-.9,(a0+a1)/2+.9,.05,3.0,wall,.3); glass((a0+a1)/2-.9,(a0+a1)/2+.9,.05,3.0,-.28,'volet_b' if rnd.random()<.5 else 'ens4','cadre_n',1,(2.4,))
+        n=min(nb-k,rnd.choice((2,2,3))); n=nb-k if nb-k-n==1 else n; a0,a1=k*bw,(k+n)*bw; col=rnd.choice(BOIS); door=(first and w>11) or not shops; first=False
+        if door:                                                       # porte d'immeuble et fenêtres de part et d'autre
+            for b in range(n):
+                c=a0+(b+.5)*bw
+                if b==(n-1)//2 and (shops or k==0):
+                    hole(c-bw/2,c+bw/2,0,gh,c-.85,c+.85,.0,3.05,gm,.34); bx(c-1.05,c-.85,0,.07,0,3.05,'pl_pierre',False); bx(c+.85,c+1.05,0,.07,0,3.05,'pl_pierre',False); bx(c-1.12,c+1.12,0,.16,3.05,3.35,'pl_pierre')
+                    q(c-.85,c+.85,.0,2.35,-.3,col); glass(c-.85,c+.85,2.35,3.05,-.3,f'verre{8+rnd.randrange(8)}L','cadre_n',1,())
+                    for s0 in (c-.8,c+.05):
+                        for z0,z1 in ((.15,.75),(.85,1.25),(1.35,2.25)): bx(s0+.1,s0+.65,-.3,-.265,z0,z1,col,False)
+                    q(c-.02,c+.02,0,2.35,-.285,'cadre_n'); bx(c+.1,c+.14,-.3,-.22,1.0,1.25,'laiton'); bx(c-1.02,c-.9,.07,.1,1.35,1.6,'laiton',False); bx(c-1,c+1,0,.3,0,.14,'pl_pierre',False)
+                else:
+                    ww=min(1.5,bw*.5); hole(c-bw/2,c+bw/2,0,gh,c-ww/2,c+ww/2,1.0,3.05,gm,.3); glass(c-ww/2,c+ww/2,1.0,3.05,-.27,f'verre{8+rnd.randrange(8)}N',frame,1,(2.5,)); bx(c-ww/2-.12,c+ww/2+.12,0,.12,.88,1.0,'pl_pierre')
+                    if lod: [q(x-.012,x+.012,1.0,3.05,-.03,'fer') for x in np.arange(c-ww/2+.12,c+ww/2,.14)]
         else:
-            hole(a0,a1,0,gh,a0+.3,a1-.3,.45,3.05,'pl_pierre' if wall[:2]=='br' else wall,.35); glass(a0+.3,a1-.3,.45,3.05,-.33,'vitrine' if rnd.random()<.75 else 'vitre_lum','cadre_n',n*2-1,(2.55,)); bx(a0+.2,a1-.2,0,.09,3.08,3.72,col)
-            if lod and shop_i[0]<60:
-                s=SHOPS[shop_i[0]%len(SHOPS)]; shop_i[0]+=1; c=P((a0+a1)/2,.12,3.4); TXT.append((s,.46,c,math.atan2(uy,ux),'lettre',(a1-a0)*.8))
+            s=SHOPS[shop_i[0]%len(SHOPS)]; shop_i[0]+=1; kd=KIND[s]; clos=rnd.random()<.07; h0,h1=a0+.42,a1-.42
+            hole(a0,a1,0,gh,a0+.12,a1-.12,.0,3.75,gm,.42)
+            for x0,x1 in ((a0+.12,h0),(h1,a1-.12)):                    # pilastres de devanture
+                bx(x0,x1,-.42,.06,0,3.1,col,False); bx(x0+.06,x1-.06,.06,.08,.6,2.9,col,False); bx(x0-.03,x1+.03,-.42,.1,0,.42,col,False); bx(x0-.02,x1+.02,-.42,.13,2.98,3.1,col)
+            bx(a0+.12,a1-.12,-.42,.1,3.1,3.66,col); bx(a0+.06,a1-.06,-.1,.24,3.66,3.76,col); dw=1.0; dx=rnd.choice((h0,(h0+h1)/2-dw/2,h1-dw)) if h1-h0>4 else h0
+            if clos:
+                q(h0,h1,0,3.1,-.24,'metal')
+                for z in np.arange(.1,3.1,.11): q(h0,h1,z,z+.018,-.225,'cadre_n')
+            else:
+                for x0,x1 in ((h0,dx),(dx+dw,h1)):
+                    if x1-x0<.4: continue
+                    bx(x0,x1,-.4,-.12,0,.5,col,False); np_=max(1,round((x1-x0)/1.5))
+                    for p_ in range(np_): e0,e1=x0+(x1-x0)*p_/np_+.04,x0+(x1-x0)*(p_+1)/np_-.04; bx(e0+.06,e1-.06,-.12,-.1,.1,.42,col,False)
+                    q(x0,x1,.5,.52,-.12,'cadre_n')
+                M.quad(P(h0,-.27,.02),P(h1,-.27,.02),P(h1,-.27,3.1),P(h0,-.27,3.1),f'verre{kd}L',[(0,0),(h1-h0,0),(h1-h0,3.08),(0,3.08)]); nv=max(2,round((h1-h0)/1.5))
+                for i in range(nv+1): x=h0+(h1-h0)*i/nv; q(max(h0,x-.035),min(h1,x+.035),.5,3.1,-.21,col)
+                q(h0,h1,2.5,2.57,-.21,col); q(h0,h1,3.03,3.1,-.21,col)
+                for x in (dx,dx+dw): q(x-.05,x+.05,0,3.1,-.2,col)
+                q(dx,dx+dw,0,.28,-.2,col); bx(dx+.12,dx+.15,-.2,-.13,.9,1.5,'laiton'); bx(dx-.05,dx+dw+.05,-.2,.12,-.02,.03+.0,'pl_pierre',False)
+            if lod:
+                c=P((a0+a1)/2,.125,3.38); TXT.append((s,.4,c,ang,'lettre',(a1-a0)*.72))
                 if s=='PHARMACIE':
-                    for (w2,h2) in ((.9,.3),(.3,.9)): bx(a0+.1,a0+.16,.1,.1+w2+.3*(w2<.5) if w2>.5 else .7,4.3-h2/2,4.3+h2/2,'neon_v')
-            if rnd.random()<.45:
-                a,b,d=a0+.25,a1-.25,1.35; c2=f'ens{rnd.randrange(6)}'; st=max(2,int((b-a)/.55))
+                    for (w2,h2) in ((.8,.27),(.27,.8)): bx(a0+.1,a0+.16,.52-w2/2,.52+w2/2,4.3-h2/2,4.3+h2/2,'neon_v')
+                elif rnd.random()<.4: bx(a1-.3,a1-.24,.1,.8,3.9,4.5,col); bx(a1-.32,a1-.22,.1,.14,3.85,4.55,'fer')
+            if rnd.random()<.55 and not clos:                          # store banne
+                a,b,d=a0+.25,a1-.25,1.5; c2=f'ens{rnd.randrange(6)}'; ray=rnd.random()<.5; st=max(2,int((b-a)/.3)) if ray else 1
                 for i in range(st):
-                    x0,x1=a+(b-a)*i/st,a+(b-a)*(i+1)/st; mm=c2 if i%2 else 'st_blanc'; M.quad(P(x0,d,2.75),P(x1,d,2.75),P(x1,.1,3.25),P(x0,.1,3.25),mm); M.quad(P(x0,.1,3.24),P(x1,.1,3.24),P(x1,d,2.74),P(x0,d,2.74),mm); q(x0,x1,2.53,2.75,d,mm)
+                    x0,x1=a+(b-a)*i/st,a+(b-a)*(i+1)/st; mm=c2 if not ray or i%2 else 'st_blanc'; M.quad(P(x0,d,2.62),P(x1,d,2.62),P(x1,.1,3.2),P(x0,.1,3.2),mm); M.quad(P(x0,.1,3.19),P(x1,.1,3.19),P(x1,d,2.61),P(x0,d,2.61),mm); q(x0,x1,2.42,2.62,d,mm); M.quad(P(x1,d-.01,2.42),P(x0,d-.01,2.42),P(x0,d-.01,2.62),P(x1,d-.01,2.62),mm)
+            if near<130 and not clos:
+                if kd in (1,7):
+                    for x in np.arange(a0+1,a1-.6,2.0): p=P(x,1.25,0); prop('terrace',p[0],p[1],ang+rnd.uniform(-.2,.2))
+                elif rnd.random()<.5:
+                    for x in (h0-.05,h1+.05): p=P(x,.5,0); prop('planter',p[0],p[1],ang)
         k+=n
-    bx(0,w,0,.14,gh-.32,gh-.06,'pl_pierre')
-    ww,wh=win; balc=rnd.random()<.45 and near<200
+    bx(0,w,0,.16,gh-.36,gh-.22,'pl_pierre'); bx(0,w,0,.24,gh-.22,gh-.08,'pl_pierre'); ww,wh=win
+    if hau:                                                            # chaînes d'angle
+        for e0,e1 in ((0,.42),(w-.42,w)): 
+            for i in range(int((H-gh)/.75)): bx(e0,e1,0,.05,gh+i*.75+.03,gh+i*.75+.7,trim,False)
     for f in range(floors):
-        z=gh+f*fh
+        z=gh+f*fh; filant=hau and f in (1,floors-1) and near<200; z_b=z+.18
         for b in range(nb):
-            a=b*bw; c=a+bw/2; h0,h1=c-ww/2,c+ww/2; y0=z+(.95 if wh<2 else .3); y1=y0+wh; r=rnd.random(); g='vitre_lum' if r<.09 else ('vitre_store' if r<.3 else 'vitre')
-            if near<230:
-                hole(a,a+bw,z,z+fh,h0,h1,y0,y1,wall,.24); glass(h0,h1,y0,y1,-.22,g,frame,1 if ww<2 else 2,() if wh<2 else (y1-.5,))
-                if lod:
-                    bx(h0-.1,h1+.1,0,.1,y0-.12,y0,'pl_pierre')
-                    if shut and rnd.random()<.85:
-                        for s0 in (h0-ww*.5-.03,h1+.03): bx(s0,s0+ww*.5,.01,.06,y0+.02,y1-.02,shut)
-                if balc and wh>=2 and b%2==0 and near<120:
-                    bx(h0-.3,h1+.3,0,.75,y0-.2,y0-.06,'pl_pierre')
-                    for i in range(int((ww+.6)/.16)+1): x=h0-.3+i*.16; q(x-.012,x+.012,y0-.06,y0+.95,.72,'cadre_n')
-                    bx(h0-.32,h1+.32,.69,.75,y0+.93,y0+.98,'cadre_n')
-            else: q(a,a+bw,z,z+fh,0,wall); q(h0,h1,y0,y1,.03,g)
-        if lod and f and f%2==0: bx(0,w,0,.07,z-.1,z+.06,'pl_pierre')
-    bx(-.05,w+.05,0,.42,H-.05,H+.28,'pl_pierre'); bx(-.02,w+.02,-.3,.1,H+.28,H+.95,wall)
-    # pignons, arrière, toit
-    for a,s in ((0,-1),(w,1)):
-        e=[P(a,-depth,0),P(a,0,0),P(a,0,H),P(a,-depth,H)] if s<0 else [P(a,0,0),P(a,-depth,0),P(a,-depth,H),P(a,0,H)]
-        n=4
-        for i in range(n):
-            z0,z1=H*i/n,H*(i+1)/n; l=[e[0][:2]+(z0,),e[1][:2]+(z0,),e[1][:2]+(z1,),e[0][:2]+(z1,)]; M.quad(*l,wall,[(0,z0/3),(depth/3,z0/3),(depth/3,z1/3),(0,z1/3)])
-    M.quad(P(0,0,H+.02),P(w,0,H+.02),P(w,-depth,H+.02),P(0,-depth,H+.02),'toit'); M.quad(P(w,-depth,0),P(0,-depth,0),P(0,-depth,H),P(w,-depth,H),wall)
-    for _ in range(rnd.randrange(1,4)):
-        a=rnd.uniform(1.5,max(2,w-3)); d=-rnd.uniform(3,max(3.5,depth-3)); c=P(a,d,0); s=rnd.uniform(.6,1.4); h=rnd.uniform(.9,2.6); M.box(c[0]-s,c[0]+s,c[1]-s,c[1]+s,H,H+h,rnd.choice(['metal','pl_beton',wall]))
+            a=b*bw; c=a+bw/2; h0,h1=c-ww/2,c+ww/2; y0=z+(.95 if wh<2 else .3); y1=min(y0+wh,z+fh-.25); r=rnd.random(); g=f'verre{8+rnd.randrange(8)}'+('L' if r<.16 else 'N')
+            if near>=230: q(a,a+bw,z,z+fh,0,wall); L=h1-h0; M.quad(P(h0,.03,y0),P(h1,.03,y0),P(h1,.03,y1),P(h0,.03,y1),g,[(0,0),(L,0),(L,y1-y0),(0,y1-y0)]); continue
+            hole(a,a+bw,z,z+fh,h0,h1,y0,y1,wall,.26); glass(h0,h1,y0,y1,-.22,g,frame,1 if ww<2 else 2,(y1-.55,) if wh>=2 else ())
+            if not lod: continue
+            bx(h0-.14,h1+.14,0,.14,y0-.12,y0,'pl_pierre')
+            if typ!='mod':                                             # encadrement mouluré, clé
+                e=.13; bx(h0-e,h0,0,.05,y0,y1+e,trim,False); bx(h1,h1+e,0,.05,y0,y1+e,trim,False); bx(h0,h1,0,.05,y1,y1+e,trim)
+                if hau: bx(c-.1,c+.1,0,.11,y1-.02,y1+.26,trim); 
+                if hau and f%2==1: bx(h0-.24,h1+.24,0,.2,y1+.3,y1+.4,trim)
+            if shut and rnd.random()<.88:
+                sw=ww*.5; fold=rnd.random()<.2
+                for s0,s1 in (((h0,h0+sw*.98),(h1-sw*.98,h1)) if fold else ((h0-sw-.03,h0-.03),(h1+.03,h1+sw+.03))):
+                    bx(s0,s1,.05,.095,y0+.02,y1-.02,shut,False)
+                    if fin:
+                        for zz in np.arange(y0+.14,y1-.14,.17): q(s0+.06,s1-.06,zz,zz+.05,.0965,'ombre')
+            if wh>=2 and not filant:
+                if hau and f==0 or rnd.random()<.12: bx(h0-.35,h1+.35,0,.7,y0-.22,y0-.06,'pl_pierre'); rail(h0-.32,h1+.32,.66,y0-.06); [bx(x,x+.02,0,.66,y0+.84,y0+.89,'fer') for x in (h0-.32,h1+.3)]
+                else: rail(h0,h1,.03,y0,.85)
+            if typ=='mod' and b%2==0: bx(h0-.5,h1+.5,0,1.1,y0-.35,y0-.15,'pl_beton'); bx(h0-.5,h1+.5,1.04,1.08,y0-.15,y0+.85,'garde')
+            elif rnd.random()<.05 and not hau: bx(c-.4,c+.4,0,.34,y0-.85,y0-.25,'st_blanc'); q(c-.33,c+.13,y0-.8,y0-.3,.345,'cadre_n')
+        if filant:
+            bx(.05,w-.05,0,.8,z_b-.12,z_b+.04,'pl_pierre'); rail(.08,w-.08,.76,z_b+.04)
+            if fin:
+                for x in np.arange(bw/2,w,bw): [bx(x+s-.09,x+s+.09,0,.55,z_b-.5,z_b-.12,trim) for s in (-ww/2-.1,ww/2+.1)]
+        elif lod and f: bx(0,w,0,.08,z-.1,z+.05,'pl_pierre')
+    bx(-.03,w+.03,0,.16,H-.4,H-.2,trim); bx(-.05,w+.05,0,.5,H-.05,H+.2,'pl_pierre')
+    if lod:
+        for x in np.arange(.15,w-.2,.42 if fin else .84): bx(x,x+.18,0,.38,H-.2,H-.05,trim)
+        bx(w-.2,w-.09,0,.11,.15,H-.05,'zincf',False)
+    return H
+def building(M,ox,oy,ux,uy,w,depth,floors,S,near,gabs=(0,0)):
+    """immeuble complet : façade sur rue, façades latérales visibles, arrière, toiture"""
+    nx,ny=uy,-ux; P=lambda a,d,z:(ox+ux*a+nx*d,oy+uy*a+ny*d,z); wall=S['wall']; H=facade(M,ox,oy,ux,uy,w,floors,S,near)
+    for i,(a,s) in enumerate(((0,-1),(w,1))):
+        if gabs[i]:
+            p=P(0,-depth,0) if i==0 else P(w,0,0); e=(nx,ny) if i==0 else (-nx,-ny); facade(M,p[0],p[1],e[0],e[1],depth,floors,S,near,gabs[i]>1); continue
+        e=[P(a,-depth,0),P(a,0,0)] if s<0 else [P(a,0,0),P(a,-depth,0)]
+        for k in range(4): z0,z1=H*k/4,H*(k+1)/4; M.quad(e[0][:2]+(z0,),e[1][:2]+(z0,),e[1][:2]+(z1,),e[0][:2]+(z1,),wall if S['typ']!='hau' else 'pl_mitoyen',[(0,z0/3),(depth/3,z0/3),(depth/3,z1/3),(0,z1/3)])
+    M.quad(P(w,-depth,0),P(0,-depth,0),P(0,-depth,H),P(w,-depth,H),wall)
+    def Q(pts,m): M.quad(*[P(*p) for p in pts],m,[(p[0]/3,(p[2]-H)/3-p[1]/3) for p in pts])
+    roof=S['roof']; z0=H+.2; nb=max(2,round(w/S['bay'])); bw=w/nb; g0,g1=bool(gabs[0]),bool(gabs[1])
+    def bx(a0,a1,d0,d1,z0,z1,m):
+        for p in (((a0,d1,z0),(a1,d1,z0),(a1,d1,z1),(a0,d1,z1)),((a0,d0,z0),(a0,d1,z0),(a0,d1,z1),(a0,d0,z1)),((a1,d1,z0),(a1,d0,z0),(a1,d0,z1),(a1,d1,z1)),((a1,d0,z0),(a0,d0,z0),(a0,d0,z1),(a1,d0,z1)),((a0,d1,z1),(a1,d1,z1),(a1,d0,z1),(a0,d0,z1))): Q(p,m)
+    if roof in ('zinc','ardoise'):
+        h,s=2.7,1.15; zt=z0+h; A0,A1=(s if g0 else 0),(w-s if g1 else w)
+        Q(((0,0,z0),(w,0,z0),(A1,-s,zt),(A0,-s,zt)),roof); Q(((w,-depth,z0),(0,-depth,z0),(A0,-depth+s,zt),(A1,-depth+s,zt)),roof)
+        Q(((0,-depth,z0),(0,0,z0),(A0,-s,zt),(A0,-depth+s,zt)),roof if g0 else 'pl_mitoyen'); Q(((w,0,z0),(w,-depth,z0),(A1,-depth+s,zt),(A1,-s,zt)),roof if g1 else 'pl_mitoyen')
+        Q(((A0,-s,zt),(A1,-s,zt),(A1,-depth/2,zt+1),(A0,-depth/2,zt+1)),'zinc'); Q(((A1,-depth+s,zt),(A0,-depth+s,zt),(A0,-depth/2,zt+1),(A1,-depth/2,zt+1)),'zinc'); bx(A0,A1,-s-.06,-s+.06,zt-.06,zt+.08,'zincf')
+        Q(((A0,-depth+s,zt),(A0,-s,zt),(A0,-depth/2,zt+1),(A0,-depth/2,zt+1)),'zinc'); Q(((A1,-s,zt),(A1,-depth+s,zt),(A1,-depth/2,zt+1),(A1,-depth/2,zt+1)),'zinc')
+        if near<160:
+            if roof=='zinc':
+                for x in np.arange(.4,w-.2,.62): Q(((x,.035,z0),(x+.05,.035,z0),(x+.05,-s+.035,zt),(x,-s+.035,zt)),'zincf')
+            sides=[(lambda a,d:(a,d),nb,bw)]+([(lambda a,d:(w+d,-a),max(2,round(depth/S['bay'])),depth/max(2,round(depth/S['bay'])))] if g1 else [])+([(lambda a,d:(-d,-depth+a),max(2,round(depth/S['bay'])),depth/max(2,round(depth/S['bay'])))] if g0 else [])
+            for mp,n_,b_ in sides:
+                for b in range(n_):                                    # lucarnes
+                    c=(b+.5)*b_; d0,d1=-.22,-1.15; y0,y1=z0+.45,z0+2.05
+                    if c<1.3 or c>n_*b_-1.3: continue
+                    def R(pts,m,uv=None):
+                        t=[mp(p[0],p[1])+(p[2],) for p in pts]; M.quad(*[P(*p) for p in t],m,uv)
+                    R(((c-.7,d0,y0-.2),(c+.7,d0,y0-.2),(c+.7,d0,y0),(c-.7,d0,y0)),'zincf')
+                    for e0,e1 in ((c-.7,c-.5),(c+.5,c+.7)): R(((e0,d0,y0),(e1,d0,y0),(e1,d0,y1),(e0,d0,y1)),S['trim'])
+                    R(((c-.7,d0,y1),(c+.7,d0,y1),(c+.7,d0,y1+.22),(c-.7,d0,y1+.22)),S['trim']); R(((c-.5,d0-.1,y0),(c+.5,d0-.1,y0),(c+.5,d0-.1,y1),(c-.5,d0-.1,y1)),f'verre{8+rnd.randrange(8)}'+('L' if rnd.random()<.2 else 'N'),[(0,0),(1,0),(1,1.6),(0,1.6)])
+                    for e0,e1 in ((c-.5,c-.45),(c-.025,c+.025),(c+.45,c+.5)): R(((e0,d0-.06,y0),(e1,d0-.06,y0),(e1,d0-.06,y1),(e0,d0-.06,y1)),'cadre_b')
+                    R(((c-.7,d1,y0-.2),(c-.7,d0,y0-.2),(c-.7,d0,y1+.22),(c-.7,d1,y1+.22)),'zinc'); R(((c+.7,d0,y0-.2),(c+.7,d1,y0-.2),(c+.7,d1,y1+.22),(c+.7,d0,y1+.22)),'zinc')
+                    R(((c-.8,d0+.1,y1+.22),(c,d0+.1,y1+.5),(c,d1,y1+.5),(c-.8,d1,y1+.22)),'zinc'); R(((c,d0+.1,y1+.5),(c+.8,d0+.1,y1+.22),(c+.8,d1,y1+.22),(c,d1,y1+.5)),'zinc'); R(((c-.8,d0+.1,y1+.2),(c+.8,d0+.1,y1+.2),(c,d0+.1,y1+.5),(c,d0+.1,y1+.5)),'zincf')
+        top=zt+1
+    elif roof=='tuile':
+        top=z0+2.6; e=.45; Q(((-.05,e,z0-.1),(w+.05,e,z0-.1),(w+.05,-depth/2,top),(-.05,-depth/2,top)),'tl_tuile'); Q(((w+.05,-depth-e,z0-.1),(-.05,-depth-e,z0-.1),(-.05,-depth/2,top),(w+.05,-depth/2,top)),'tl_tuile'); Q(((0,-depth,z0-.2),(0,0,z0-.2),(0,-depth/2,top-.05),(0,-depth/2,top-.05)),wall); Q(((w,0,z0-.2),(w,-depth,z0-.2),(w,-depth/2,top-.05),(w,-depth/2,top-.05)),wall); bx(-.05,w+.05,e-.02,e+.1,z0-.18,z0-.04,'zincf')
+    else:
+        top=z0+1; Q(((0,-.3,z0+.1),(w,-.3,z0+.1),(w,-depth,z0+.1),(0,-depth,z0+.1)),'toit'); bx(0,w,-.3,.06,z0,z0+.75,wall); bx(0,.3,-depth,-.3,z0,z0+.75,wall); bx(w-.3,w,-depth,-.3,z0,z0+.75,wall)
+        for _ in range(3): a=rnd.uniform(1.5,max(2,w-3)); d=-rnd.uniform(3,depth-2); bx(a,a+rnd.uniform(.8,2),d-1,d,z0,z0+rnd.uniform(1,2.4),rnd.choice(['metal','pl_beton','zincf']))
+    if roof!='plat':                                                   # souches de cheminées, mitrons, antennes
+        for a in ((.05,w-.6) if near<200 else (.05,)):
+            if (a<1 and g0) or (a>1 and g1): a+=2 if a<1 else -2
+            d=-depth*rnd.uniform(.28,.42); L=rnd.uniform(1.4,2.6); t=top+rnd.uniform(.5,1.3); bx(a,a+.55,d-L,d,z0+1,t,rnd.choice(['pl_mitoyen','br_rouge'])); bx(a-.05,a+.6,d-L-.05,d+.05,t-.18,t,'pl_pierre')
+            for k in range(int(L/.42)): y=d-.25-k*.42; bx(a+.16,a+.4,y-.12,y+.12,t,t+.42,'tl_tuile')
+        if rnd.random()<.6 and near<150:
+            a=rnd.uniform(2,w-2); d=-depth/2; bx(a-.02,a+.02,d-.02,d+.02,top-.2,top+2.2,'metal'); [bx(a-.45+.05*k,a+.45-.05*k,d-.012,d+.012,top+1.3+.2*k,top+1.32+.2*k,'metal') for k in range(4)]
     return H
 def style():
-    w=rnd.choice(list(WALLS)); fr=rnd.choice(['cadre_b','cadre_b','cadre_n']); win=rnd.choice([(1.15,1.75),(1.35,2.45),(1.25,2.4),(2.1,1.7),(1.5,1.7)]); sh=rnd.choice([None,'volet_v','volet_b','cadre_b',None]) if win[0]<1.4 else None; return (w,fr,win,sh)
-LV=dict(props=[],boxes=[],R=R,SW=SW,sun=list(SUN_DIR),sunColor=SUN_COL,sunE=SUN_E,ramp=None,lanes=[1.95,5.45,8.95])
-def prop(t,x,y,rot=0,**k): LV['props'].append(dict(t=t,x=round(x,3),y=round(y,3),r=round(rot,3),**k))
-def solid(x0,x1,y0,y1,z0,z1): LV['boxes'].append([round(v,3) for v in (x0,x1,y0,y1,z0,z1)])
+    t=rnd.choices(['hau','enduit','bri','mod'],[46,32,15,7])[0]; pick=rnd.choice
+    if t=='hau': return dict(typ=t,wall=(w:=pick(['pt_creme','pt_dore','pt_gris','pt_creme'])),trim=w,frame='cadre_b',win=(1.2,2.35),shut=pick([None,None,'volet_g']),fh=3.3,bay=2.75,roof=pick(['zinc','zinc','ardoise']))
+    if t=='enduit': return dict(typ=t,wall=pick(['pl_creme','pl_ocre','pl_rose','pl_blanc','pl_bleu','pl_gris']),trim='pl_pierre',frame='cadre_b',win=pick([(1.1,1.7),(1.1,2.2),(1.2,1.75)]),shut=pick(['volet_v','volet_b','volet_g','volet_w',None]),fh=3.05,bay=3.0,roof=pick(['tuile','zinc','tuile']))
+    if t=='bri': return dict(typ=t,wall=pick(['br_rouge','br_brun']),trim='pl_pierre',frame=pick(['cadre_b','cadre_n']),win=pick([(1.3,1.9),(1.6,1.8)]),shut=None,fh=3.2,bay=3.0,roof=pick(['zinc','plat']))
+    return dict(typ=t,wall=pick(['pl_beton','pl_blanc']),trim='pl_beton',frame='cadre_n',win=(2.1,2.2),shut=None,fh=3.0,bay=3.6,roof='plat')
 def build():
     materials(); chunks={}
     def ck(x,y):
@@ -159,14 +267,16 @@ def build():
             if b-(p+w)<12: w=b-p
             mid=p+w/2
             if any(s0<mid<s1 for s0,s1 in skip): p+=w; continue
-            d=rnd.uniform(13,17); fl=rnd.choice([3,4,4,5,5,6,7]) if abs(mid)>40 else rnd.choice([4,5,6])
+            ca=p==a and (a in (B,ST,108)); cb_=abs(p+w-b)<.1 and (b in (-B,88)); d=17.2 if (p==a and a==B) or (cb_ and b==-B) else rnd.uniform(13,17); ga=2*(p==a and a==B)+1*(p==a and a in (ST,108)) if axis=='y' else 0; gb=2*(cb_ and b==-B)+1*(cb_ and b==88) if axis=='y' else 0
+            if axis=='x' and p==a and a==ST: ga=1
+            fl=rnd.choice([3,4,4,5,5,6,7]) if abs(mid)>40 else rnd.choice([4,5,6])
             if axis=='y':
                 x=side*B; near=max(0,abs(mid)-20)
-                if side>0: building(ck(x,mid),x,p+w,0,-1,w,d,fl,style(),near); solid(x,x+d,p,p+w,0,30)
-                else: building(ck(x,mid),x,p,0,1,w,d,fl,style(),near); solid(x-d,x,p,p+w,0,30)
+                if side>0: building(ck(x,mid),x,p+w,0,-1,w,d,fl,style(),near,(gb,ga)); solid(x,x+d,p,p+w,0,30)
+                else: building(ck(x,mid),x,p,0,1,w,d,fl,style(),near,(ga,gb)); solid(x-d,x,p,p+w,0,30)
             else:
                 y=side*B; near=max(0,abs(mid)-20)
-                if side>0: building(ck(mid,y),p,y,1,0,w,d,fl,style(),near); solid(p,p+w,y,y+d,0,30)
+                if side>0: building(ck(mid,y),p,y,1,0,w,d,fl,style(),near,(ga,0)); solid(p,p+w,y,y+d,0,30)
                 else: building(ck(mid,y),p+w,y,-1,0,w,d,fl,style(),near); solid(p,p+w,y-d,y,0,30)
             p+=w
     ST=50.   # la station occupe l'angle nord-est jusqu'à 50 m
@@ -281,6 +391,15 @@ def build():
     for x in (-120,-90,-60,60,95,130):
         for s in (1,-1): prop(rnd.choice(['bench','bin']),x+rnd.uniform(-3,3),s*(R+3.3),math.pi/2 if s<0 else -math.pi/2)
     for q in np.arange(-R-3.6,-R-.5,1.5): prop('bollard',q,-R-.45); prop('bollard',q,R+.45); prop('bollard',-q,-R-.45)
+    for y in (-262,-205,-150,-84,-30,60,140,200):
+        for s in (1,-1):
+            if s>0 and 12<y<54: continue
+            t=rnd.choice(['morris','mailbox','cabinet','bike','bike','panneau']); prop(t,s*(R+(1.0 if t in ('mailbox','cabinet','panneau') else 1.6)),y+rnd.uniform(-4,4)+7,0 if s<0 else math.pi)
+    for x in (-150,-105,-72,-40,40,76,112,150):
+        for s in (1,-1):
+            if s>0 and 12<x<54: continue
+            t=rnd.choice(['morris','mailbox','cabinet','bike','bike','panneau']); prop(t,x+rnd.uniform(-3,3),s*(R+(1.0 if t in ('mailbox','cabinet','panneau') else 1.6)),math.pi/2 if s<0 else -math.pi/2)
+    prop('morris',-R-2.4,-R-9,0); prop('kiosque',-R-2.7,R+11,0); prop('bike',R+1.4,-R-8,math.pi); prop('bike',R+1.4,-R-9.2,math.pi); prop('bike',-R-1.4,R+17,0)
     # chantier + tremplin
     LV['ramp']=dict(x=5.45,y0=-74.,y1=-61.5,w=4.6,h=1.75)
     for i in range(6): prop('cone',3.0-.12*i,-98+i*4.4); prop('cone',7.95+.12*i,-98+i*4.4)
@@ -298,6 +417,22 @@ def build():
             elif abs(c.x)<=B+.4: uv[a,0]=((q[:,1]-Y0+6)*6.9+4)/4096; uv[a,1]=(8+(q[:,0]+20)*7)/1024
             else: uv[a,0]=((q[:,0]-X0+6)*6.9+4)/4096; uv[a,1]=(310+(q[:,1]+20)*7)/1024
         u.data.foreach_set('uv',uv.ravel())
+    # compléments sans influence sur la géométrie cuite : parasols, tampons, avaloirs, scooters garés
+    r2=random.Random(77); T_=[p for p in LV['props'] if p['t']=='terrace']; cl=lambda x,y,d: all(math.hypot(p['x']-x,p['y']-y)>d for p in LV['props'] if p['t'] not in ('plaque','avaloir'))
+    for i,p in enumerate(T_):
+        if i%2==0:
+            a=p['r']; u=(math.cos(round(a/(math.pi/2))*math.pi/2),math.sin(round(a/(math.pi/2))*math.pi/2)); x,y=p['x']+u[0],p['y']+u[1]
+            if cl(x,y,.75): prop('parasol',x,y,r2.random()*3)
+    for y in range(-300,300,24):
+        if abs(y)<16: continue
+        prop('plaque',r2.choice([-5.4,5.6,1.9,-8.6,8.9])+r2.uniform(-.3,.3),y+r2.uniform(-7,7),r2.random()*6)
+        for s in (1,-1):
+            if s<0 or not 14<y<52: prop('avaloir',s*(R-.28),y+3,0)
+    for x in range(-280,281,24):
+        if abs(x)<16: continue
+        prop('plaque',x+r2.uniform(-7,7),r2.choice([-5.4,5.6,2,-8.7])+r2.uniform(-.3,.3),r2.random()*6)
+        for s in (1,-1):
+            if s<0 or not 12<x<54: prop('avaloir',x+3,s*(R-.28),math.pi/2)
     json.dump(LV,open(A+'/level.json','w'),separators=(',',':')); os.makedirs(BL,exist_ok=True); bpy.ops.wm.save_as_mainfile(filepath=BL+'/city.blend')
     print('OK faces',{o.name:len(o.data.polygons) for o in bpy.data.objects if o.type=='MESH'},'props',len(LV['props']),'boxes',len(LV['boxes']))
 if MODE=='build':

@@ -2,7 +2,7 @@
 
 Jeu de voiture 3D dans le navigateur. On lance sa voiture sur un tremplin, au milieu d'un carrefour bondé, pour provoquer le plus gros accident en chaîne possible.
 
-Les véhicules, la ville, la lumière et les explosions sont fabriqués avec Blender. Le jeu tourne avec Three.js (image) et Rapier (physique).
+Les véhicules, la ville, la lumière et les explosions sont fabriqués avec Blender. Les bruitages sont de vrais enregistrements libres de droits. Le jeu tourne avec Three.js (image) et Rapier (physique).
 
 ## Jouer en local
 
@@ -31,6 +31,7 @@ Puis ouvrir http://localhost:8000.
   - `js/director.js` : la caméra qui anticipe et filme les chocs du trafic
   - `js/vehicles.js` : suspension, tôle qui se plie, pièces détachables
   - `js/world.js`, `js/fx.js`, `js/audio.js`, `js/lib.js` : ville, effets, sons, matériaux
+  - `assets/son/` : les bruitages, avec l'origine de chacun dans `CREDITS.md`
 - `blender/` : les scripts qui fabriquent les modèles, les textures, la ville et les explosions
 - `out/blend/` : les fichiers Blender, à ouvrir directement
 - `dev/` : les tests automatiques (Playwright)
@@ -43,7 +44,13 @@ Python 3.11, puis :
 pip install -r requirements.txt
 ```
 
-Chaque script de `blender/` se lance séparément, par exemple `python cars.py` depuis ce dossier. Certains scripts contiennent des chemins absolus (`/home/user/carambolage`) à adapter.
+Chaque script de `blender/` se lance séparément, par exemple `python cars.py` depuis ce dossier. Trois raccourcis enchaînent les étapes :
+
+- `tout.sh` : tous les véhicules, en version détaillée et en version allégée pour le lointain
+- `cuire.sh` : la ville, puis le calcul de la lumière dans la rue et sur les façades
+- `feu.sh` : simulation puis rendu des explosions et des flammes (15 à 25 minutes sur 4 cœurs)
+
+`interiors.py` fabrique l'intérieur des boutiques et des appartements visibles derrière les vitres. Certains scripts contiennent des chemins absolus (`/home/user/carambolage`) à adapter.
 
 ## Tests
 
@@ -54,6 +61,17 @@ Avec Playwright installé, depuis `dev/` :
 ```
 
 Cinq parties sont simulées en parallèle, avec le score, les véhicules détruits et les explosions.
+
+Pour contrôler l'image et le son :
+
+- `node vues.cjs v 0,1,5` : la rue depuis des points fixes
+- `node car.cjs p sedan bus` : portraits de véhicules
+- `node boule.cjs z` : une explosion image par image
+- `node feu.cjs w` : une voiture en feu
+- `node poids.cjs` : nombre de triangles affichés
+- `node son.cjs` : lecture et niveau de chaque bruitage
+
+`sons.py` mixe les bruitages à partir des enregistrements d'origine.
 
 ## Bibliothèques incluses
 

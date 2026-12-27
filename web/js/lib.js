@@ -50,17 +50,17 @@ export function lit(m, { baked = false, vert = '', vmain = '', frag = '', color 
 }
 
 /** Fusionne une liste de Mesh en une géométrie unique ; les matériaux deviennent des attributs de sommet.
- *  aCol = albédo (racine) + émission/6 ; aMat = rugosité, métal, masque peinture, usure */
+ *  aCol = albédo (racine) + émission/6 ; aMat = rugosité, métal, peinture (bit haut) + ombre des recoins, usure */
 export function merge(meshes) {
   let nv = 0, ni = 0; for (const m of meshes) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), mat = new Uint8Array(nv * 4), idx = new Uint32Array(ni), parts = []; let v = 0, i = 0;
   for (const m of meshes) {
-    const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, k = m.material, c = k.color; m.updateWorldMatrix(true, false);
+    const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, ao = g.attributes._ao, k = m.material, c = k.color; m.updateWorldMatrix(true, false);
     const e = k.emissive ? Math.max(k.emissive.r, k.emissive.g, k.emissive.b) * (k.emissiveIntensity ?? 1) : 0, paint = k.name === 'paint' ? 255 : 0;
     for (let q = 0; q < p.count; q++) {
       const a = (v + q) * 3; pos[a] = p.getX(q); pos[a + 1] = p.getY(q); pos[a + 2] = p.getZ(q); nor[a] = n.getX(q); nor[a + 1] = n.getY(q); nor[a + 2] = n.getZ(q);
       const b = (v + q) * 4; col[b] = Math.sqrt(c.r) * 255; col[b + 1] = Math.sqrt(c.g) * 255; col[b + 2] = Math.sqrt(c.b) * 255; col[b + 3] = clamp(e / 6, 0, 1) * 255;
-      mat[b] = k.roughness * 255; mat[b + 1] = k.metalness * 255; mat[b + 2] = paint; mat[b + 3] = 0;
+      mat[b] = k.roughness * 255; mat[b + 1] = k.metalness * 255; mat[b + 2] = (paint ? 128 : 0) + Math.round((ao ? clamp(ao.getX(q), 0, 1) : 1) * 127); mat[b + 3] = 0;
     }
     const gi = g.index; for (let q = 0; q < gi.count; q++) idx[i + q] = gi.getX(q) + v;
     let part = m.userData.part || m.name, last = parts[parts.length - 1]; if (last && last.name === part) { last.i1 = i + gi.count; last.v1 = v + p.count; } else parts.push({ name: part, i0: i, i1: i + gi.count, v0: v, v1: v + p.count });
@@ -76,15 +76,21 @@ float vn( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. 
 export function uber(paint = 0xffffff, o = {}) {
   const u = { uPaint: { value: new THREE.Color(paint) }, uBurn: { value: 0 }, uLamp: { value: 1 }, uTail: { value: 1 }, uBlink: { value: new THREE.Vector2() }, uDirt: { value: o.dirt ?? .12 } };
   const m = lit(o.car ? new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .05, side: o.side ?? THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide }), {
-    uniforms: u, key: 'uber' + !!o.car, vert: uberV, vmain: uberVM, frag: `varying vec4 vCol; varying vec4 vMat; varying vec3 vObj; uniform vec3 uPaint; uniform float uBurn, uLamp, uTail, uDirt; uniform vec2 uBlink;\n${noise}\nfloat gWear, gBurn;`,
-    color: `{ vec3 a = vCol.rgb * vCol.rgb; a = mix( a, uPaint, vMat.z ); float n = vn( vObj * 7. ), n2 = vn( vObj * vec3( 38., 38., 30. ) );
+    uniforms: u, key: 'uber' + !!o.car, vert: uberV, vmain: uberVM, frag: `varying vec4 vCol; varying vec4 vMat; varying vec3 vObj; uniform vec3 uPaint; uniform float uBurn, uLamp, uTail, uDirt; uniform vec2 uBlink;\n${noise}\nfloat gWear, gBurn, gPaint, gAO, gBack;`,
+    color: `{ gPaint = step( .5, vMat.z ); gAO = clamp( ( vMat.z - gPaint * .50196 ) * 2.008, 0., 1. ); gBack = gl_FrontFacing ? 0. : 1.;
+      vec3 a = vCol.rgb * vCol.rgb; a = mix( a, uPaint, gPaint ); float n = vn( vObj * 7. ), n2 = vn( vObj * vec3( 38., 38., 30. ) );
       gWear = smoothstep( .35, .8, vMat.w * 1.25 + ( n - .5 ) * .7 + ( n2 - .5 ) * .5 ) * step( .02, vMat.w );
       float dirt = uDirt * ( .35 + n ) * smoothstep( 1.1, .1, vObj.y ); a = mix( a, vec3( .13, .11, .085 ), clamp( dirt, 0., .6 ) );
-      a = mix( a, mix( vec3( .07 ), vec3( .30, .29, .28 ), n2 ), gWear * vMat.z * .85 );
-      gBurn = clamp( uBurn * 1.5 - n * .5, 0., 1. ); a = mix( a, mix( vec3( .012 ), vec3( .075, .05, .035 ), n * n2 ), gBurn ); diffuseColor.rgb = a; }`,
-    rough: 'roughnessFactor = mix( mix( vMat.x, .55, gWear * vMat.z ), .92, gBurn );', metal: 'metalnessFactor = mix( vMat.y, .1, gBurn );',
-    emissive: `{ vec3 c = vCol.rgb * vCol.rgb; float e = vCol.a * 6.; totalEmissiveRadiance = c * e * ( c.r > c.g * 5. ? uTail * 5. : uLamp * 2.6 ) * ( 1. - gBurn ); totalEmissiveRadiance = mix( totalEmissiveRadiance, vec3( 1., .3, .015 ) * 5.5, step( .3, e ) * step( .45, abs( vObj.x ) ) * ( vObj.x < 0. ? uBlink.x : uBlink.y ) * ( 1. - gBurn ) ); totalEmissiveRadiance += vec3( 1., .22, .03 ) * smoothstep( .62, .9, vn( vObj * 9. + uTime * .25 ) ) * max( 0., gBurn * ( 2. - uBurn ) ) * .0; }`,
-    maps: o.car ? 'material.clearcoat = vMat.z * ( 1. - gWear ) * ( 1. - gBurn );' : ''
+      a = mix( a, mix( vec3( .07 ), vec3( .30, .29, .28 ), n2 ), gWear * gPaint * .85 );
+      a = mix( a, vec3( .05, .048, .046 ), gBack * gPaint );
+      gBurn = clamp( uBurn * 1.5 - n * .5, 0., 1. ); a = mix( a, mix( vec3( .012 ), vec3( .075, .05, .035 ), n * n2 ), gBurn ); diffuseColor.rgb = a * mix( .55, 1., gAO ); }`,
+    rough: 'roughnessFactor = mix( mix( vMat.x, .55, gWear * gPaint ), .92, max( gBurn, gBack * gPaint ) );', metal: 'metalnessFactor = mix( vMat.y, .1, gBurn );',
+    emissive: `{ vec3 c = vCol.rgb * vCol.rgb; float e = vCol.a * 6.; totalEmissiveRadiance = c * e * ( c.r > c.g * 5. ? uTail * 5. : uLamp * 2.6 ) * ( 1. - gBurn ); totalEmissiveRadiance = mix( totalEmissiveRadiance, vec3( 1., .3, .015 ) * 5.5, step( .05, e ) * step( c.r * .2, c.g ) * step( c.g, c.r * .5 ) * step( .3, abs( vObj.x ) ) * ( vObj.x < 0. ? uBlink.x : uBlink.y ) * ( 1. - gBurn ) ); totalEmissiveRadiance += vec3( 1., .22, .03 ) * smoothstep( .62, .9, vn( vObj * 9. + uTime * .25 ) ) * max( 0., gBurn * ( 2. - uBurn ) ) * .0; }`,
+    maps: `{ float up = smoothstep( -.1, 1.1, vSunW.y + ( vSunN.y * ( gl_FrontFacing ? 1. : -1. ) ) * .7 ); iblIrradiance *= gAO * mix( ${o.car ? '.42' : '1.'}, 1., up ); float so = clamp( gAO * 1.5 - .2, 0., 1. ); radiance *= so;
+      #ifdef USE_CLEARCOAT
+      clearcoatRadiance *= so; material.clearcoat = gPaint * ( 1. - gWear ) * ( 1. - gBurn ) * ( 1. - gBack );
+      #endif
+ }`
   });
   m.userData.u = u; return m;
 }

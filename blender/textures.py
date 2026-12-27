@@ -36,4 +36,15 @@ v=(.47+.07*t+n1*.02+b*.02)*(.5+.5*m); save(rgb(v,(1,.975,.93)),'paving_c.jpg'); 
 w=spec(N,1.2,2,200)*.55+stone*(tone-.3)*1.1; a=np.clip((1.35-w-crack*2)*1.5,0,1); a=np.clip(a,.12,.97); im=np.dstack([np.full((N,N,3),.8)*(1+spec(N,1.4,2,40)[...,None]*.03),a]); Image.fromarray((np.clip(im,0,1)*255).astype('u1')).resize((512,512)).save(f'{OUT}/paint.png')
 # tache d'huile / trace douce
 n=256; y,x=np.mgrid[:n,:n]/n*2-1; rr=np.hypot(x,y)+spec(n,1.7,2,30)*.09; a=np.clip((.8-rr)*2.2,0,1)*(.6+.25*spec(n,1.3,3,50)); Image.fromarray((np.dstack([np.zeros((n,n,3))+.02,np.clip(a,0,1)*.85])*255).astype('u1')).save(f'{OUT}/stain.png')
+# pierre de taille : assises de 75 cm, joints creux, coulures. 1 dalle = 3 m
+def masked(e,g,s_): return np.clip((e-g)/s_,0,1)
+e,idb=bricks(N,3,4,2,.5); t=rng.random(40)[idb]; t2=rng.random(40)[idb]; m=masked(e,2.,5.); n1=spec(N,1.1,8,400); b=spec(N,1.8,1,8); pit=np.clip(spec(N,.7,60,400)-1.7,0,1); f=np.hypot(*np.meshgrid(np.fft.fftfreq(N)*N*.12,np.fft.fftfreq(N)*N*2.2)); st=np.fft.ifft2(np.fft.fft2(rng.standard_normal((N,N)))/np.maximum(f,3)**1.3).real; st=(st-st.mean())/st.std()
+v=(.8+.09*(t-.5)+n1*.018+b*.025+st*.016-pit*.12)*(.62+.38*m); c=np.dstack([v*(1+.03*(t2-.5)),v*.985,v*(.955-.04*(t2-.5))]); save(np.clip(c,0,1),'stone_c.jpg'); save(normal(m*2.2+n1*.16+t*.25*m-pit*1.2,1.),'stone_n.jpg')
+# tuiles canal. 1 dalle = 3 m : 14 colonnes x 9 rangs
+y,x=np.mgrid[:N,:N]/N; cx=x*14; col_=np.floor(cx); ry=y*9+(col_%2)*.06; row=np.floor(ry); fy=ry%1; hx=np.abs(np.sin(cx*np.pi)); t=rng.random(9*16+40)[((row%9)*14+col_%14).astype(int)]; n1=spec(N,1.2,6,300); h=hx**.7*(1.6-.5*fy)
+v=(.6+.4*hx)*(.7+.3*np.clip(fy*9,0,1))*(.72+.3*t)*(1+n1*.06); c=np.dstack([v,v*(.97+.05*t),v*(.95+.08*t)]); save(np.clip(c*.86,0,1),'tile_c.jpg'); save(normal(h*3+n1*.12,1.6),'tile_n.jpg')
+# usure à grande échelle, 1 dalle = 19 m : R fissures et joints de bitume, G auréoles, B rustines
+def bands(k,seed,w,amp): d_,_,_=worley(N,k,seed); return np.clip(1-(d_[...,1]-d_[...,0]+spec(N,1.6,3,120)*amp*.35)/w,0,1)
+g1=bands(9,31,2.6,5)*(spec(N,1.9,1,5)>-.1); g2=bands(70,32,1.5,3)*np.clip(spec(N,1.9,1,6)*2-1.2,0,1); alli=bands(420,33,1.6,1.5)*np.clip(spec(N,1.9,2,8)*2.5-3.2,0,1); R_=np.clip(g1*.9+g2*.9+alli,0,1); G_=np.clip(.5+spec(N,1.7,1,40)*.17,0,1); B_=np.clip(.5+spec(N,.9,20,400)*.16,0,1)
+save(np.dstack([R_,G_,B_]),'grunge.jpg',90)
 print({f:os.path.getsize(f'{OUT}/{f}')//1024 for f in sorted(os.listdir(OUT))})

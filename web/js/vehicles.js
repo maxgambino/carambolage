@@ -17,7 +17,7 @@ const LOOSE = { hood: 7, trunk: 7, bumper_F: 5, bumper_R: 5, door_FL: 9, door_FR
 const PAINTS = [0x8d9196, 0x1b1d20, 0xc9c9c4, 0x2a3f63, 0x6d1414, 0x3b4a3f, 0xb8b2a2, 0x14283a, 0x8a5a22, 0x55585c, 0xd9d7d0, 0x24523f];
 export const models = {};
 
-export function prepareModel(name, root) {
+function split(name, root) {
   const meshes = [], glass = [], wheels = []; root.updateWorldMatrix(true, true);
   root.traverse(o => {
     if (!o.isMesh) return; let p = o; while (p.parent && p.parent.name !== name && p.parent.parent) p = p.parent;
@@ -25,7 +25,11 @@ export function prepareModel(name, root) {
     if (part.startsWith('wheel_')) { let w = wheels.find(w => w.name === part); if (!w) wheels.push(w = { name: part, pos: p.position.clone(), meshes: [] }); w.meshes.push(o); }
     else if (o.material.name === 'glass') glass.push(o); else meshes.push(o);
   });
-  meshes.sort((a, b) => a.userData.part < b.userData.part ? -1 : 1);
+  meshes.sort((a, b) => a.userData.part < b.userData.part ? -1 : 1); return { meshes, glass, wheels };
+}
+/** root : modèle complet ; low : version allégée affichée au loin */
+export function prepareModel(name, root, low) {
+  const { meshes, glass, wheels } = split(name, root), L = split(name, low);
   const body = merge(meshes), gl = glass.length ? merge(glass) : null;
   // soudure : sommets confondus de même normale partagent leur normale recalculée
   const P = body.attributes.position.array, N = body.attributes.normal.array, map = new Map(), n = P.length / 3, weld = new Uint32Array(n); let g = 0;
@@ -33,20 +37,20 @@ export function prepareModel(name, root) {
   const mk = geo => { const p = geo.attributes.position.array, m = p.length / 3, a = new Float32Array(m * 3), f = (x, y, z, s) => { const h = (i, j, k) => { const t = Math.sin(i * 127.1 + j * 311.7 + k * 74.7 + s * 19.3) * 43758.5453; return t - Math.floor(t); }, X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); let u = x - X, v = y - Y, w = z - Z; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w); return lerp(lerp(lerp(h(X, Y, Z), h(X + 1, Y, Z), u), lerp(h(X, Y + 1, Z), h(X + 1, Y + 1, Z), u), v), lerp(lerp(h(X, Y, Z + 1), h(X + 1, Y, Z + 1), u), lerp(h(X, Y + 1, Z + 1), h(X + 1, Y + 1, Z + 1), u), v), w) * 2 - 1; };
     for (let i = 0; i < m; i++) { const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2]; for (let k = 0; k < 3; k++) a[i * 3 + k] = f(x * 4.2, y * 4.6, z * 4.2, k) * .7 + f(x * 10, y * 11, z * 10, k + 5) * .3; } return a; };
   const bb = new THREE.Box3().copy(body.boundingBox);
-  const W = wheels.map(w => { const geo = merge(w.meshes); return { name: w.name, pos: w.pos, geo, r: geo.boundingBox.max.y, front: w.pos.z < 0 }; });
+  const W = wheels.map(w => { const geo = merge(w.meshes); return { name: w.name, pos: w.pos, geo, lo: merge(L.wheels.find(l => l.name === w.name).meshes), r: geo.boundingBox.max.y, front: w.pos.z < 0 }; });
   body.userData.parts.forEach(p => { const c = new V3(), b = new THREE.Box3(); for (let i = p.v0; i < p.v1; i++) b.expandByPoint(c.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); p.c = b.getCenter(new V3()); p.s = b.getSize(new V3()); });
-  return models[name] = { name, body, glass: gl, weld, nw: g, noiseB: mk(body), noiseG: gl && mk(gl), wheels: W, bb, parts: body.userData.parts };
+  return models[name] = { name, body, low: merge(L.meshes), glass: gl, weld, nw: g, noiseB: mk(body), noiseG: gl && mk(gl), wheels: W, bb, parts: body.userData.parts };
 }
 
 const _v = new V3(), _v2 = new V3(), _q = new Q4(), _m = new M4(), _f = new V3(), _r = new V3(), _u = new V3(), _p = new V3(), _F = new V3(), _T = new V3(), _n = new V3(), Z0 = new M4().makeScale(0, 0, 0);
-const glassMat = () => lit(new THREE.MeshPhysicalMaterial({ color: 0x0a0e10, roughness: .04, metalness: 0, transparent: true, opacity: .74, envMapIntensity: 1.25, specularIntensity: 1, side: THREE.DoubleSide, depthWrite: false }), { key: 'carglass', out: 'diffuseColor.a = clamp( opacity + pow( 1. - abs( dot( normalize( vViewPosition ), normal ) ), 3. ) * .5, 0., 1. );' });
+const glassMat = () => lit(new THREE.MeshPhysicalMaterial({ color: 0x0a0e10, roughness: .04, metalness: 0, transparent: true, opacity: .5, envMapIntensity: 1.35, specularIntensity: 1, side: THREE.DoubleSide, depthWrite: false }), { key: 'carglass', out: 'diffuseColor.a = clamp( opacity + pow( 1. - abs( dot( normalize( vViewPosition ), normal ) ), 3. ) * .5, 0., 1. );' });
 let sharedGlass = null;
 
 export class Fleet {
   constructor(scene, world, hooks) {
     this.scene = scene; this.world = world; this.h = hooks; this.list = []; this.byCollider = new Map(); this.loose = []; this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
-    sharedGlass ??= glassMat(); this.wheelMat = uber(0xffffff, { dirt: .35 }); this.wheelInst = {}; const CAP = 84;
-    for (const [n, m] of Object.entries(models)) m.wheels.forEach((w, i) => { const im = new THREE.InstancedMesh(w.geo, this.wheelMat, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; scene.add(im); this.wheelInst[n + i] = im; });
+    sharedGlass ??= glassMat(); this.wheelMat = uber(0xffffff, { dirt: .35 }); this.wheelInst = {}; this.eye = new V3(); const CAP = 84;
+    for (const [n, m] of Object.entries(models)) m.wheels.forEach((w, i) => { for (const [k, geo] of [[n + i, w.geo], [n + i + 'l', w.lo]]) { const im = new THREE.InstancedMesh(geo, this.wheelMat, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = true; im.receiveShadow = true; scene.add(im); this.wheelInst[k] = im; } });
   }
   add(type, x, y, z, yaw, o = {}) {
     const M = models[type], S = SPEC[type], W = this.world, v = { type, M, S, m: o.m || S.m, hp: S.hp, dmg: 0, wrecked: false, exploded: false, burning: 0, steer: 0, drive: 0, brake: 0, grip: 1.25, speed: 0, crush: [0, 0, 0, 0], partDmg: {}, gone: {}, player: !!o.player, ai: o.ai || null, id: this.nid = (this.nid || 0) + 1, spin: 0, pos: new V3(x, y, z), quat: new Q4(), vel: new V3(), t: 0, glass: 1, prevV: new V3() };
@@ -58,7 +62,7 @@ export class Fleet {
     v.box = [bb.min.z + .04, bb.max.z - .04, w, b0, h]; v.c0 = cd(w, (h - b0) / 2, L / 2 - .04, 0, (h + b0) / 2, zc, .06);
     const [z0, z1, cw, ch] = S.cab; v.c1 = cd(cw, (ch - h + .1) / 2, (z1 - z0) / 2, 0, (ch + h - .1) / 2, (z0 + z1) / 2, .08);
     const paint = o.paint ?? (type === 'taxi' ? 0xd99a14 : type === 'bus' ? 0x1d5c86 : type === 'tanker' ? 0x7a1a12 : type === 'truck' ? PAINTS[(v.id * 7) % 12] : type === 'van' && v.id % 2 ? 0xd9d7d0 : PAINTS[(v.id * 5) % 12]);
-    v.mat = uber(paint, { car: true, dirt: o.player ? .05 : rand(.05, .4) }); v.mesh = new THREE.Mesh(M.body, v.mat); v.mesh.castShadow = v.mesh.receiveShadow = true;
+    v.mat = uber(paint, { car: true, dirt: o.player ? .05 : rand(.05, .4) }); v.mesh = new THREE.Mesh(M.body, v.mat); v.mesh.receiveShadow = true; v.ombre = new THREE.Mesh(M.low, OMBRE); v.ombre.castShadow = true; v.mesh.add(v.ombre);
     if (M.glass) { v.gm = new THREE.Mesh(M.glass, sharedGlass); v.gm.renderOrder = 1; v.mesh.add(v.gm); }
     this.scene.add(v.mesh); v.wheels = M.wheels.map((w, i) => ({ i, on: true, w, x: w.pos.x, z: w.pos.z, y: w.r, rot: rand(6), n: 0, comp: .12, body: null }));
     if (o.speed) v.rb.setLinvel(_v.set(0, 0, -o.speed).applyQuaternion(q), true); this.list.push(v); return v;
@@ -128,12 +132,13 @@ export class Fleet {
   sync(dt) {
     for (const k in this.wheelInst) this.wheelInst[k].count = 0; let budget = 5;
     for (const v of this.list) {
-      const t = v.rb.translation(), r = v.rb.rotation(); v.pos.set(t.x, t.y, t.z); v.quat.set(r.x, r.y, r.z, r.w); v.mesh.position.copy(v.pos); v.mesh.quaternion.copy(v.quat); if (v.dirty && budget-- > 0) this.normals(v); v.mesh.updateMatrix(); v.mesh.updateMatrixWorld();
-      for (const w of v.wheels) { const im = this.wheelInst[v.type + w.i]; if (im.count >= 84) continue; if (w.body) { const a = w.body.translation(), b = w.body.rotation(); _m.compose(_p.set(a.x, a.y, a.z), _q.set(b.x, b.y, b.z, b.w), _v.set(1, 1, 1)); } else { w.y = lerp(w.y, w.w.r + w.comp - .12, .5); _q.setFromEuler(_e.set(w.rot, w.w.front ? -v.steer : 0, w.tilt || 0, 'YXZ')); _m.compose(_p.set(w.x, w.y, w.z), _q, _v.set(1, 1, 1)).premultiply(v.mesh.matrixWorld); } im.setMatrixAt(im.count++, _m); }
+      const t = v.rb.translation(), r = v.rb.rotation(); v.pos.set(t.x, t.y, t.z); v.quat.set(r.x, r.y, r.z, r.w); v.mesh.position.copy(v.pos); v.mesh.quaternion.copy(v.quat); if (v.dirty && budget-- > 0) this.normals(v); v.mesh.updateMatrix(); v.mesh.updateMatrixWorld(); const d2 = v.pos.distanceToSquared(this.eye), far = d2 > (this.leger ? 500 : 2500); v.ombre.visible = !v.own && !far; v.mesh.castShadow = v.own ? d2 < (this.leger ? 300 : 1200) : far; if (!v.own) v.mesh.geometry = far ? v.M.low : v.M.body;
+      for (const w of v.wheels) { const im = this.wheelInst[v.type + w.i + (far ? 'l' : '')]; if (im.count >= 84) continue; if (w.body) { const a = w.body.translation(), b = w.body.rotation(); _m.compose(_p.set(a.x, a.y, a.z), _q.set(b.x, b.y, b.z, b.w), _v.set(1, 1, 1)); } else { w.y = lerp(w.y, w.w.r + w.comp - .12, .5); _q.setFromEuler(_e.set(w.rot, w.w.front ? -v.steer : 0, w.tilt || 0, 'YXZ')); _m.compose(_p.set(w.x, w.y, w.z), _q, _v.set(1, 1, 1)).premultiply(v.mesh.matrixWorld); } im.setMatrixAt(im.count++, _m); }
     }
     for (const k in this.wheelInst) this.wheelInst[k].instanceMatrix.needsUpdate = true;
     for (const l of this.loose) if (!l.rb.isSleeping()) { const a = l.rb.translation(), b = l.rb.rotation(); l.mesh.position.set(a.x, a.y, a.z); l.mesh.quaternion.set(b.x, b.y, b.z, b.w); }
   }
 }
-const _e = new THREE.Euler();
+const _e = new THREE.Euler();   // l'ombre d'une voiture intacte vient de sa version allégée, invisible elle-même
+const OMBRE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 export { LOOSE };
