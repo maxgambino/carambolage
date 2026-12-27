@@ -1,0 +1,1 @@
+require('./shot.cjs')(async (p, shot) => { await p.waitForTimeout(500); console.log(await p.evaluate(() => { const t0 = performance.now(); T.frame(.016); const a = performance.now(); T.render(); return { sim: a - t0, rend: performance.now() - a, calls: T.info.render.calls, tris: T.info.render.triangles, n: T.F.list.length }; })); await shot('g1'); });

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Carambolage</title>
+<meta name="claude:search" content="Jeu de voiture 3D en français centré sur l'accident spectaculaire, dans l'esprit des modes crash des jeux de course arcade des années 2000. On lance un coupé rouge sur un tremplin vers un carrefour bondé, puis on provoque des collisions et des explosions en chaîne, filmées par une caméra qui saute d'un choc à l'autre dans le trafic, pour cumuler des dégâts en euros et décrocher une médaille. Ville réaliste en fin d'après-midi, tôle déformable, ralenti, clavier ou tactile.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Extra+Condensed:ital,wght@0,600;1,800&family=Saira:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--red:#e3170a;--ink:#fff;--dim:rgba(255,255,255,.74);--pane:rgba(12,13,15,.8)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#15171a;color:var(--ink);font:16px/1.45 Saira,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,.big,.pop,#toast,b{font-family:"Saira Extra Condensed",Impact,"Arial Narrow",sans-serif;font-weight:800;font-style:italic;line-height:.92}
+.layer{position:fixed;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+[data-s=load] #load,[data-s=err] #error,[data-s=menu] #menu,[data-s=end] #end,[data-s=run] #hud,[data-s=crash] #hud{opacity:1;visibility:visible}
+[data-s=menu] #menu>*,[data-s=end] #end>*{pointer-events:auto}
+button{font:600 17px/1 Saira,sans-serif;color:#fff;background:var(--red);border:0;border-radius:3px;min-height:52px;padding:0 28px;cursor:pointer;pointer-events:auto}
+button:hover{background:#ff2a18}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#load,#error{background:#15171a;display:grid;place-content:center;justify-items:center;gap:22px;padding:24px;text-align:center}
+#load h1,#error h1{font-size:clamp(48px,12vw,120px)}.track{width:min(320px,70vw);height:5px;background:#33363b;overflow:hidden}.track i{display:block;height:100%;background:var(--red);transform:scaleX(0);transform-origin:left}
+#menu{display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(8,9,11,.86),rgba(8,9,11,.25) 52%,transparent 75%)}
+#menu h1{font-size:clamp(44px,14vw,190px);letter-spacing:-.01em;margin-left:-.04em;text-shadow:0 4px 40px rgba(0,0,0,.45)}
+#menu p{max-width:54ch;margin:12px 0 22px;font-size:17px}.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px}.keys{color:var(--dim);font-size:15px}.keys kbd{font:600 14px Saira,sans-serif;color:#fff;background:rgba(255,255,255,.17);border-radius:3px;padding:3px 8px;margin-right:5px}
+#hud .tl{position:absolute;left:clamp(14px,3vw,36px);top:clamp(12px,2.6vw,30px);text-shadow:0 2px 14px rgba(0,0,0,.6)}
+#score{font-size:clamp(42px,7.4vw,84px);font-variant-numeric:tabular-nums}#mult{color:#ffb000;font-size:clamp(30px,4.4vw,54px);margin-left:.25em}
+.sub{font-size:15px;color:#fff;opacity:.92}.tr{position:absolute;right:clamp(14px,3vw,36px);top:clamp(60px,7vw,70px);text-align:right;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+.tr b{font-size:46px;display:block}#dist{font-size:26px}[data-s=crash] .run,[data-s=run] .cr{display:none}
+.det{position:absolute;left:50%;bottom:clamp(20px,4vw,36px);transform:translateX(-50%);width:min(400px,58vw);text-align:center;text-shadow:0 1px 8px #000}
+.det .track{width:100%;height:9px;margin-top:7px;background:rgba(0,0,0,.55)}.det .track i{background:#ffb000}.ready .det .track i{background:var(--red);animation:p .35s infinite alternate}.det .yes,.ready .det .no{display:none}.ready .det .yes{display:inline;font-weight:600}
+@keyframes p{to{background:#ffd0a0}}
+#toast{position:absolute;left:0;right:0;top:25%;text-align:center;font-size:clamp(38px,7vw,82px);opacity:0;text-shadow:0 4px 30px rgba(0,0,0,.6)}#toast.on{animation:t 1.7s both}
+@keyframes t{0%{opacity:0;transform:scale(1.5)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.pop{position:absolute;left:0;top:0;font-size:30px;color:#ffc53a;opacity:0;white-space:nowrap;text-shadow:0 2px 8px #000}
+#end{display:flex;align-items:center;padding:clamp(16px,5vw,64px);background:linear-gradient(to right,rgba(8,9,11,.82),rgba(8,9,11,.2) 65%,transparent)}
+.card{width:min(460px,100%)}.card .big{font-size:clamp(58px,10vw,112px);margin:4px 0 14px;font-variant-numeric:tabular-nums;white-space:nowrap}.mrow{display:flex;gap:16px;align-items:center;font-size:21px;font-weight:600}
+.medal{width:54px;height:54px;border-radius:50%;flex:none;border:5px solid rgba(255,255,255,.28)}.or{background:#f2b51d;border-color:#ffe08a}.argent{background:#b9c0c7;border-color:#eef2f5}.bronze{background:#b06a33;border-color:#e0a26d}
+dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:18px 0;border-top:1px solid rgba(255,255,255,.25);padding-top:14px}dd{font-weight:600;text-align:right}dt{color:var(--dim)}#next{margin-bottom:20px}
+#mute{position:fixed;right:clamp(10px,2vw,24px);top:12px;min-height:44px;padding:0 14px;background:var(--pane);font-size:14px;z-index:5}
+.pad{display:none}.touch[data-s=run] .pad,.touch[data-s=crash] .pad{display:block}.pad button{position:fixed;width:74px;height:74px;padding:0;border-radius:50%;background:rgba(10,11,13,.5);border:2px solid rgba(255,255,255,.4);touch-action:none;z-index:4}
+.pad svg{width:30px;height:30px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.pl{left:16px;bottom:84px}.pr{left:104px;bottom:84px}.pu{right:104px;bottom:160px}.pd{right:16px;bottom:160px}.ps{right:16px;bottom:72px}.pe{right:104px;bottom:72px}.pad .ps,.pad .pe{font-size:14px}.ready .pad .pe{background:var(--red)}[data-s=run] .pu,[data-s=run] .pd,[data-s=run] .pe{display:none}.touch .keys,.touch .k{display:none}.touch .det .no{font-size:13px}@media(pointer:coarse){.k{display:none!important}}
+@media(max-width:600px){#menu p{font-size:16px}.card .big{font-size:58px}}@media(max-height:480px){#menu h1{font-size:72px}#menu p{margin:6px 0 10px}dl{margin:8px 0;padding-top:8px;gap:3px 20px}.card .big{font-size:52px}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script></head>
+<body data-s="load"><canvas id="c" aria-label="Vue du jeu"></canvas>
+<div id="hud" class="layer"><div class="tl"><div><b id="score">0 €</b><b id="mult"></b></div><div class="sub"><span id="goal"></span></div></div>
+<div class="tr"><div class="run"><b id="speed">0</b><span class="sub">km/h</span><div><b id="dist"></b></div></div><div class="cr"><b id="wr">0</b><span class="sub">véhicules détruits</span></div></div>
+<div class="det cr"><span class="no">Détonation : détruisez des véhicules pour la charger</span><span class="yes">Détonation prête<span class="k"> : E ou Entrée</span></span><div class="track"><i id="gauge"></i></div></div><div id="toast" role="status"></div><div id="pops"></div></div>
+<div id="menu" class="layer"><h1>Carambolage</h1><p>Lancez votre voiture sur le tremplin, tombez au milieu du carrefour et provoquez le plus gros accident en chaîne possible. La citerne et la station-service explosent très bien.</p>
+<div class="row"><button id="go">Démarrer</button><div class="keys"><kbd>← →</kbd>diriger, même après le choc &nbsp; <kbd>Espace</kbd>turbo, puis ralenti &nbsp; <kbd>E</kbd>détonation &nbsp; <kbd>C</kbd>caméra &nbsp; <kbd>R</kbd>rejouer</div><span id="mbest"></span></div></div>
+<div id="end" class="layer"><div class="card"><div class="mrow"><span id="medal" class="medal"></span><span id="mname"></span></div><div class="big" id="rs"></div><p id="next"></p><dl><dt>Véhicules détruits</dt><dd id="rw"></dd><dt>Explosions</dt><dd id="rb"></dd><dt>Record</dt><dd id="rr"></dd></dl><button id="again">Rejouer</button></div></div>
+<div class="pad"><button class="pl" data-k="lf" aria-label="Gauche"><svg viewBox="0 0 30 30"><path d="M19 5 9 15l10 10"/></svg></button><button class="pr" data-k="rt" aria-label="Droite"><svg viewBox="0 0 30 30"><path d="m11 5 10 10-10 10"/></svg></button><button class="pu" data-k="up" aria-label="Avancer"><svg viewBox="0 0 30 30"><path d="m5 19 10-10 10 10"/></svg></button><button class="pd" data-k="dn" aria-label="Reculer"><svg viewBox="0 0 30 30"><path d="m5 11 10 10 10-10"/></svg></button><button class="ps" data-k="sp"><span class="run">Turbo</span><span class="cr">Ralenti</span></button><button class="pe" data-k="e">Boum</button></div>
+<button id="mute">Son</button>
+<div id="load" class="layer"><h1>Carambolage</h1><div class="track"><i id="bar"></i></div><p>Chargement de la ville et des véhicules</p></div>
+<div id="error" class="layer"><h1>Carambolage</h1><p id="err"></p></div>
+<script type="module" src="js/main.js"></script></body></html>

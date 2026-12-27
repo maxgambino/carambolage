@@ -1,0 +1,91 @@
+// Outils communs : matériaux éclairés, brouillard, fusion des modèles Blender
+import * as THREE from 'three';
+export const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4;
+export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+export const U = { tSunH: { value: null }, uSunH: { value: new THREE.Vector4(300, -40, 32, 0) }, uSunDir: { value: new V3(0, 1, 0) }, uTime: { value: 0 } };
+export const FOG = { color: new THREE.Color(.50, .53, .58), sun: new THREE.Color(1.35, .86, .47), density: .0021 };
+
+// --- le soleil direct est masqué par la carte de hauteur d'ombre calculée dans Blender, partout et à toute distance
+const C = THREE.ShaderChunk;
+C.common += `
+#ifdef STANDARD
+varying vec3 vSunW; varying vec3 vSunN;
+#endif`;
+C.project_vertex += `
+#ifdef STANDARD
+{ vec4 wp = vec4( transformed, 1.0 ); vec3 wn = objectNormal;
+#ifdef USE_INSTANCING
+wp = instanceMatrix * wp; wn = mat3( instanceMatrix ) * wn;
+#endif
+vSunW = ( modelMatrix * wp ).xyz; vSunN = normalize( mat3( modelMatrix ) * wn ); }
+#endif`;
+C.lights_pars_begin += `
+#ifdef STANDARD
+uniform sampler2D tSunH; uniform vec4 uSunH;
+float sunVis( vec3 w ) { w += normalize( vSunN ) * .55; vec2 uv = vec2( w.x + uSunH.x, - w.z - uSunH.y + uSunH.x ) / ( 2. * uSunH.x ); float h = texture2D( tSunH, uv ).r * uSunH.z; return smoothstep( -.4, -.06, w.y - max( vSunN.y, 0. ) * .55 - h ); }
+#endif`;
+C.lights_fragment_begin = C.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
+#ifdef STANDARD
+directLight.color *= sunVis( vSunW );
+#endif`);
+export const FOG_GLSL = `vec3 applyFog( vec3 c, vec3 w, vec3 sd ) { vec3 d = w - cameraPosition; float l = length( d ); d /= max( l, 1e-3 ); float f = 1. - exp( - l * ${FOG.density.toFixed(5)} ); vec3 fc = mix( vec3( ${FOG.color.toArray().map(v => v.toFixed(3))} ), vec3( ${FOG.sun.toArray().map(v => v.toFixed(3))} ), pow( max( dot( d, sd ), 0. ), 5. ) * .85 ); return mix( c, fc, f ); }`;
+const lightMapsBaked = C.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, 'iblIrradiance += vec3( 0. );');
+
+/** Prépare un matériau standard : soleil masqué, brouillard doré, lumière cuite optionnelle. */
+export function lit(m, { baked = false, vert = '', vmain = '', frag = '', color = '', rough = '', metal = '', emissive = '', maps = '', out = '', uniforms = {}, key = '' } = {}) {
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U, uniforms);
+    s.vertexShader = s.vertexShader.replace('void main() {', vert + '\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vmain);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 uSunDir; uniform float uTime;\n${FOG_GLSL}\n${frag}\nvoid main() {`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n' + color)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + rough)
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emissive)
+      .replace('#include <lights_fragment_maps>', (baked ? lightMapsBaked : '#include <lights_fragment_maps>') + '\n' + maps)
+      .replace('#include <opaque_fragment>', out + '\n#include <opaque_fragment>\ngl_FragColor.rgb = applyFog( gl_FragColor.rgb, vSunW, uSunDir );');
+  };
+  m.customProgramCacheKey = () => key || [baked, vert, vmain, frag, color, rough, metal, emissive, maps, out].join('|');
+  return m;
+}
+
+/** Fusionne une liste de Mesh en une géométrie unique ; les matériaux deviennent des attributs de sommet.
+ *  aCol = albédo (racine) + émission/6 ; aMat = rugosité, métal, masque peinture, usure */
+export function merge(meshes) {
+  let nv = 0, ni = 0; for (const m of meshes) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Uint8Array(nv * 4), mat = new Uint8Array(nv * 4), idx = new Uint32Array(ni), parts = []; let v = 0, i = 0;
+  for (const m of meshes) {
+    const g = m.geometry, p = g.attributes.position, n = g.attributes.normal, k = m.material, c = k.color; m.updateWorldMatrix(true, false);
+    const e = k.emissive ? Math.max(k.emissive.r, k.emissive.g, k.emissive.b) * (k.emissiveIntensity ?? 1) : 0, paint = k.name === 'paint' ? 255 : 0;
+    for (let q = 0; q < p.count; q++) {
+      const a = (v + q) * 3; pos[a] = p.getX(q); pos[a + 1] = p.getY(q); pos[a + 2] = p.getZ(q); nor[a] = n.getX(q); nor[a + 1] = n.getY(q); nor[a + 2] = n.getZ(q);
+      const b = (v + q) * 4; col[b] = Math.sqrt(c.r) * 255; col[b + 1] = Math.sqrt(c.g) * 255; col[b + 2] = Math.sqrt(c.b) * 255; col[b + 3] = clamp(e / 6, 0, 1) * 255;
+      mat[b] = k.roughness * 255; mat[b + 1] = k.metalness * 255; mat[b + 2] = paint; mat[b + 3] = 0;
+    }
+    const gi = g.index; for (let q = 0; q < gi.count; q++) idx[i + q] = gi.getX(q) + v;
+    let part = m.userData.part || m.name, last = parts[parts.length - 1]; if (last && last.name === part) { last.i1 = i + gi.count; last.v1 = v + p.count; } else parts.push({ name: part, i0: i, i1: i + gi.count, v0: v, v1: v + p.count });
+    v += p.count; i += gi.count;
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(mat, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.parts = parts; return g;
+}
+const uberV = 'attribute vec4 aCol; attribute vec4 aMat; varying vec4 vCol; varying vec4 vMat; varying vec3 vObj;', uberVM = 'vCol = aCol; vMat = aMat; vObj = position;';
+const noise = `float h31( vec3 p ) { p = fract( p * vec3( .1031, .1030, .0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
+float vn( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( mix( h31( i ), h31( i + vec3( 1, 0, 0 ) ), f.x ), mix( h31( i + vec3( 0, 1, 0 ) ), h31( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h31( i + vec3( 0, 0, 1 ) ), h31( i + vec3( 1, 0, 1 ) ), f.x ), mix( h31( i + vec3( 0, 1, 1 ) ), h31( i + vec3( 1 ) ), f.x ), f.y ), f.z ); }`;
+/** Matériau « tout-en-un » pour véhicules et mobilier. */
+export function uber(paint = 0xffffff, o = {}) {
+  const u = { uPaint: { value: new THREE.Color(paint) }, uBurn: { value: 0 }, uLamp: { value: 1 }, uTail: { value: 1 }, uBlink: { value: new THREE.Vector2() }, uDirt: { value: o.dirt ?? .12 } };
+  const m = lit(o.car ? new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .05, side: o.side ?? THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide }), {
+    uniforms: u, key: 'uber' + !!o.car, vert: uberV, vmain: uberVM, frag: `varying vec4 vCol; varying vec4 vMat; varying vec3 vObj; uniform vec3 uPaint; uniform float uBurn, uLamp, uTail, uDirt; uniform vec2 uBlink;\n${noise}\nfloat gWear, gBurn;`,
+    color: `{ vec3 a = vCol.rgb * vCol.rgb; a = mix( a, uPaint, vMat.z ); float n = vn( vObj * 7. ), n2 = vn( vObj * vec3( 38., 38., 30. ) );
+      gWear = smoothstep( .35, .8, vMat.w * 1.25 + ( n - .5 ) * .7 + ( n2 - .5 ) * .5 ) * step( .02, vMat.w );
+      float dirt = uDirt * ( .35 + n ) * smoothstep( 1.1, .1, vObj.y ); a = mix( a, vec3( .13, .11, .085 ), clamp( dirt, 0., .6 ) );
+      a = mix( a, mix( vec3( .07 ), vec3( .30, .29, .28 ), n2 ), gWear * vMat.z * .85 );
+      gBurn = clamp( uBurn * 1.5 - n * .5, 0., 1. ); a = mix( a, mix( vec3( .012 ), vec3( .075, .05, .035 ), n * n2 ), gBurn ); diffuseColor.rgb = a; }`,
+    rough: 'roughnessFactor = mix( mix( vMat.x, .55, gWear * vMat.z ), .92, gBurn );', metal: 'metalnessFactor = mix( vMat.y, .1, gBurn );',
+    emissive: `{ vec3 c = vCol.rgb * vCol.rgb; float e = vCol.a * 6.; totalEmissiveRadiance = c * e * ( c.r > c.g * 5. ? uTail * 5. : uLamp * 2.6 ) * ( 1. - gBurn ); totalEmissiveRadiance = mix( totalEmissiveRadiance, vec3( 1., .3, .015 ) * 5.5, step( .3, e ) * step( .45, abs( vObj.x ) ) * ( vObj.x < 0. ? uBlink.x : uBlink.y ) * ( 1. - gBurn ) ); totalEmissiveRadiance += vec3( 1., .22, .03 ) * smoothstep( .62, .9, vn( vObj * 9. + uTime * .25 ) ) * max( 0., gBurn * ( 2. - uBurn ) ) * .0; }`,
+    maps: o.car ? 'material.clearcoat = vMat.z * ( 1. - gWear ) * ( 1. - gBurn );' : ''
+  });
+  m.userData.u = u; return m;
+}
+export function patchShadowSide(m) { m.shadowSide = THREE.FrontSide; return m; }

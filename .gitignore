@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+node_modules/
+*.blend1
+blender/waveletNoiseTile.bin
+# rendus et calculs intermédiaires, recréés par les scripts
+out/*
+!out/blend/
+!out/lm.json
