@@ -2,10 +2,10 @@
 import { V3, clamp, lerp, rand, rng } from './lib.js';
 import { SPEC } from './vehicles.js';
 export const LANES = [1.95, 5.45, 8.95], STOP = 16.5;
-const MIX = ['sedan', 'hatch', 'suv', 'sedan', 'van', 'taxi', 'hatch', 'sedan', 'suv', 'hatch', 'taxi', 'truck', 'sedan', 'suv'], EDGE = 175;
+export const MIX = ['sedan', 'hatch', 'suv', 'sedan', 'van', 'taxi', 'hatch', 'sedan', 'suv', 'hatch', 'taxi', 'truck', 'sedan', 'suv'], EDGE = 175;
 const TURN = [[-19, 8.95], [-10.5, 9.1], [-5.7, 10.2], [-5.45, 21]];                       // virage à droite, tourné de 180° pour l'autre sens
 const bez = t => { const u = 1 - t, k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]; return [0, 1].map(i => TURN.reduce((s, p, j) => s + p[i] * k[j], 0)); }, ARC = [...Array(25)].map((_, i) => bez(i / 24));
-const idm = (v, v0, gap, lv, a) => { const s = a.s0 + Math.max(0, v * a.T + v * (v - lv) / (2 * Math.sqrt(a.acc * 2.6))), r = v / Math.max(v0, .5); return a.acc * (1 - r ** 4 - (s / Math.max(gap, .15)) ** 2); };
+export const idm = (v, v0, gap, lv, a) => { const s = a.s0 + Math.max(0, v * a.T + v * (v - lv) / (2 * Math.sqrt(a.acc * 2.6))), r = v / Math.max(v0, .5); return a.acc * (1 - r ** 4 - (s / Math.max(gap, .15)) ** 2); };
 
 export class Traffic {
   constructor(hooks) { this.h = hooks; this.n = 0; this.src = []; }

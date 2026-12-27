@@ -1,0 +1,6 @@
+// photographie la course à des endroits choisis : node lieux.cjs <épreuve> <préfixe> s1,s2,… [w h touche]
+const [n, pre, L, w = 960, h = 540, touch = 0] = process.argv.slice(2);
+require('./shot.cjs')(async (p, shot) => {
+  await p.evaluate(async ([n, touch]) => { document.querySelectorAll('.layer').forEach(e => e.style.transition = 'none'); if (+touch) document.body.classList.add('touch'); T.courseN(+n); await T.begin(); T.C.sim0 = 1; }, [n, touch]); let i = 0;
+  for (const s of L.split(',').map(Number)) { const r = await p.evaluate(s => { const C = T.C, J = C.moi; T.X.clear(); C.met(J, s, 5, 46); C.R.slice(1).forEach((r, i) => C.met(r, s + 14 + i * 9, [2, 7.5, 1, 5, 9][i], 46)); for (const v of [...T.F.list]) if (!v.cr) T.F.remove(v); C.flux.L.forEach(q => q.c = s + 40 + Math.random() * 80); C.camD = null; C.vitrine = true; const k = C.camera; for (let i = 0; i < 40; i++) { C.vitrine = true; C.camera = (a, b) => { C.vitrine = false; const r = k.call(C, a, b); C.vitrine = true; return r; }; T.frame(1 / 60); } C.camera = k; C.vitrine = false; T.render(); return Math.round(J.s) + 'm ' + Math.round(J.v.speed * 3.6) + 'km/h ' + T.G.state; }, s); await shot(pre + String(i++).padStart(2, '0')); console.log(pre + (i - 1), r); }
+}, { w: +w, h: +h, touch: !!+touch });

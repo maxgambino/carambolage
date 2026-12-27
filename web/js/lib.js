@@ -24,6 +24,8 @@ C.lights_pars_begin += `
 #ifdef STANDARD
 uniform sampler2D tSunH; uniform vec4 uSunH;
 float sunVis( vec3 w ) { w += normalize( vSunN ) * .55; vec2 uv = vec2( w.x + uSunH.x, - w.z - uSunH.y + uSunH.x ) / ( 2. * uSunH.x ); float h = texture2D( tSunH, uv ).r * uSunH.z; return smoothstep( -.4, -.06, w.y - max( vSunN.y, 0. ) * .55 - h ); }
+/** ouverture sur le ciel : 1 dehors, 0 au fond du tunnel */
+float ciel( vec3 w ) { return uSunH.w < .5 ? 1. : texture2D( tSunH, vec2( w.x + uSunH.x, - w.z - uSunH.y + uSunH.x ) / ( 2. * uSunH.x ) ).g; }
 #endif`;
 C.lights_fragment_begin = C.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 #ifdef STANDARD
@@ -32,6 +34,13 @@ directLight.color *= sunVis( vSunW );
 export const FOG_GLSL = `vec3 applyFog( vec3 c, vec3 w, vec3 sd ) { vec3 d = w - cameraPosition; float l = length( d ); d /= max( l, 1e-3 ); float f = 1. - exp( - l * ${FOG.density.toFixed(5)} ); vec3 fc = mix( vec3( ${FOG.color.toArray().map(v => v.toFixed(3))} ), vec3( ${FOG.sun.toArray().map(v => v.toFixed(3))} ), pow( max( dot( d, sd ), 0. ), 5. ) * .85 ); return mix( c, fc, f ); }`;
 const lightMapsBaked = C.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, 'iblIrradiance += vec3( 0. );');
 
+// dans le tunnel, voitures et mobilier perdent le ciel et prennent la lumière des rampes, qui défilent sur la carrosserie
+const TUNNEL = `
+{ float ci = ciel( vSunW ); if ( ci < .995 ) { iblIrradiance = iblIrradiance * ci + ( 1. - ci ) * vec3( .62, .54, .42 ) * ( .55 + .45 * vSunN.y ); vec3 R = reflect( normalize( vSunW - cameraPosition ), normalize( vSunN ) ); float t = ( 6.6 - vSunW.y ) / max( R.y, .05 ), q = dot( vSunW.xz + R.xz * t, vec2( .5237, .8519 ) ) / 7.; vec3 ra = vec3( .05, .045, .04 ) + vec3( 3., 2.7, 2.2 ) * smoothstep( .02, .3, R.y ) * smoothstep( .42, .1, abs( fract( q ) - .5 ) ) * exp( - t * .05 ); radiance = radiance * ci + ( 1. - ci ) * ra;
+#ifdef USE_CLEARCOAT
+clearcoatRadiance = clearcoatRadiance * ci + ( 1. - ci ) * ra;
+#endif
+} }`;
 /** Prépare un matériau standard : soleil masqué, brouillard doré, lumière cuite optionnelle. */
 export function lit(m, { baked = false, vert = '', vmain = '', frag = '', color = '', rough = '', metal = '', emissive = '', maps = '', norm = '', out = '', uniforms = {}, key = '' } = {}) {
   m.onBeforeCompile = s => {
@@ -43,7 +52,7 @@ export function lit(m, { baked = false, vert = '', vmain = '', frag = '', color 
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal)
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n' + norm)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emissive)
-      .replace('#include <lights_fragment_maps>', (baked ? lightMapsBaked : '#include <lights_fragment_maps>') + '\n' + maps)
+      .replace('#include <lights_fragment_maps>', (baked ? lightMapsBaked : '#include <lights_fragment_maps>') + '\n' + maps + (baked ? '' : TUNNEL))
       .replace('#include <opaque_fragment>', out + '\n#include <opaque_fragment>\ngl_FragColor.rgb = applyFog( gl_FragColor.rgb, vSunW, uSunDir );');
   };
   m.customProgramCacheKey = () => key || [baked, vert, vmain, frag, color, rough, metal, emissive, maps, norm, out].join('|');

@@ -92,7 +92,7 @@ export class Fleet {
         let N = Math.max(0, k * comp - c * vu); N = Math.min(N, v.m * 9.81 * 2.2); w.n = N; let fx = _u.x * N, fy = _u.y * N, fz = _u.z * N;
         const st = w.w.front ? v.steer : 0, cs = Math.cos(st), sn = Math.sin(st), dx = _f.x * cs + _r.x * sn, dy = _f.y * cs + _r.y * sn, dz = _f.z * cs + _r.z * sn, sx = _r.x * cs - _f.x * sn, sy = _r.y * cs - _f.y * sn, sz = _r.z * cs - _f.z * sn;
         const vl = vx * dx + vy * dy + vz * dz, vs = vx * sx + vy * sy + vz * sz, me = v.m / nW / dt; let fs = -vs * me * .55, fl = v.drive * v.m / nW - vl * v.m / nW * .02; if (v.brake) fl += clamp(-vl * me * .6, -v.brake * N, v.brake * N);
-        const mx = N * v.grip, l = Math.hypot(fs, fl); w.slip = l > mx && Math.abs(vs) + Math.abs(v.brake ? vl : 0) > 3 ? 1 : 0; if (l > mx) { fs *= mx / l; fl *= mx / l; }
+        const mx = N * v.grip * (w.w.front ? 1 : v.arr ?? 1), l = Math.hypot(fs, fl); w.slip = l > mx && Math.abs(vs) + Math.abs(v.brake ? vl : 0) > 3 ? 1 : 0; if (l > mx) { fs *= mx / l; fl *= mx / l; }
         const ax = dx * fl + sx * fs, ay = dy * fl + sy * fs, az = dz * fl + sz * fs, lift = .62 * py; fx += ax; fy += ay; fz += az; const qy = lift; _F.x += fx; _F.y += fy; _F.z += fz;
         const nx = _u.x * N, ny = _u.y * N, nz = _u.z * N; _T.x += py * nz - pz * ny + qy * az - pz * ay; _T.y += pz * nx - px * nz + pz * ax - px * az; _T.z += px * ny - py * nx + px * ay - qy * ax;
         w.rot -= vl * dt / R;

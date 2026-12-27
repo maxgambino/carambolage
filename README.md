@@ -1,6 +1,6 @@
 # Carambolage
 
-Jeu de voiture 3D dans le navigateur. On jette sa voiture dans un carrefour bondé pour provoquer le plus gros accident en chaîne possible.
+Jeu de voiture 3D dans le navigateur. Deux modes : des courses contre cinq rivaux qu'on percute pour les sortir de la route, et des carrefours bondés où l'on jette sa voiture pour provoquer le plus gros accident en chaîne possible.
 
 Les véhicules, la ville, la lumière et les explosions sont fabriqués avec Blender. Les bruitages sont de vrais enregistrements libres de droits. Le jeu tourne avec Three.js (image) et Rapier (physique).
 
@@ -14,6 +14,22 @@ python3 -m http.server 8000 --directory web
 
 Puis ouvrir http://localhost:8000.
 
+### Courses
+
+| Touche | Action |
+|---|---|
+| ← → | Diriger (la voiture accélère seule) |
+| Espace | Turbo, ralenti pendant un accident |
+| ↓ | Frein, et dérapage si l'on braque en même temps |
+| E | Repartir tout de suite après un accident |
+| R | Recommencer |
+
+Le turbo se gagne en prenant des risques : frôler, rouler à contresens, déraper, rester dans l'aspiration. Pousser un rival dans un mur, dans le trafic ou à la mer compte comme un takedown : le turbo se remplit et la réserve s'agrandit. Même accidenté, on peut diriger sa carcasse vers un rival.
+
+Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
+
+### Carambolage
+
 | Touche | Action |
 |---|---|
 | ← → | Diriger, y compris en vol |
@@ -24,7 +40,7 @@ Puis ouvrir http://localhost:8000.
 | R | Rejouer |
 | M | Son |
 
-## Une partie
+## Une partie de carambolage
 
 1. Survol du carrefour, puis décompte et départ arrêté sur une route vide.
 2. Turbo à attraper sur la route, tremplin sur certaines épreuves, ralenti dès le décollage.
@@ -40,6 +56,8 @@ Les quatre épreuves (Le grand saut, Contresens, Le boulevard, Poids lourd) sont
 - `web/` : le jeu
   - `js/main.js` : boucle de jeu, règles, chocs, interface
   - `js/niveaux.js`, `js/bonus.js`, `js/bilan.js` : épreuves et médailles, bonus à attraper, décompte des dégâts
+  - `js/course.js` : pilotes rivaux, percussions, takedowns, turbo, caméra et règles des courses
+  - `js/circuit.js`, `js/piste.js`, `js/flux.js` : décor et physique du circuit, repère de la piste, circulation
   - `js/traffic.js` : les conducteurs (distances, réflexes, freinage, embardées)
   - `js/director.js` : la caméra qui anticipe et filme les chocs du trafic
   - `js/vehicles.js` : suspension, tôle qui se plie, pièces détachables
@@ -57,11 +75,12 @@ Python 3.11, puis :
 pip install -r requirements.txt
 ```
 
-Chaque script de `blender/` se lance séparément, par exemple `python cars.py` depuis ce dossier. Quatre raccourcis enchaînent les étapes :
+Chaque script de `blender/` se lance séparément, par exemple `python cars.py` depuis ce dossier. Cinq raccourcis enchaînent les étapes :
 
 - `tout.sh` : tous les véhicules, en version détaillée et en version allégée pour le lointain
 - `choc.sh` : les crash-tests simulés (avant, arrière, côté, toit) et leur transfert aux modèles, à relancer après `tout.sh` (environ 5 minutes ; `choc.sh transfert` reprend les calculs déjà faits)
 - `cuire.sh` : la ville, puis le calcul de la lumière dans la rue et sur les façades
+- `circuit.sh` : le circuit (boulevard, quai, pont, port, vieille ville, tunnel), sa lumière et son export, environ 10 minutes ; le tracé est dans `piste.py`
 - `feu.sh` : simulation puis rendu des explosions et des flammes (15 à 25 minutes sur 4 cœurs)
 
 `tole.py` froisse la feuille de tôle qui sert de relief aux carrosseries abîmées, `bonus.py` modélise les bonus et leurs icônes, `eclats.py` fabrique les débris et les fissures du pare-brise. `interiors.py` fabrique l'intérieur des boutiques et des appartements visibles derrière les vitres. Certains scripts contiennent des chemins absolus (`/home/user/carambolage`) à adapter.
@@ -80,6 +99,11 @@ Pour contrôler l'image et le son :
 
 - `node partie.cjs 0 p` : une partie entière photographiée étape par étape
 - `node t4.cjs 390 844 q 1` : tous les écrans dans une taille donnée, avec les débordements
+- `node course.cjs <épreuve> <préfixe> <secondes> [instants] [style]` : une course jouée par un robot, avec takedowns et sorties
+- `node rivaux.cjs <épreuve> <secondes> <graine>` : les pilotes automatiques seuls, avec la cause de chaque sortie (`trace.cjs` donne les deux secondes qui précèdent)
+- `node derap.cjs` : un dérapage dans chaque virage
+- `node lieux.cjs`, `node ecrans.cjs` : le circuit et les écrans des courses en images
+- `node direct.cjs` : clics et clavier réels, passage d'un mode à l'autre
 - `node vues.cjs v 0,1,5` : la rue depuis des points fixes
 - `node car.cjs p sedan bus` : portraits de véhicules
 - `node choc.cjs k 0,1,2,3,4` : crash-tests vus de près

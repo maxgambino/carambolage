@@ -23,3 +23,6 @@ export const record = id => S[id]?.best || 0, medaille = id => S[id]?.med || 0; 
 export const ouvert = i => i === 0 || medaille(NIVEAUX[i - 1].id) > 0;
 export const rang = (N, n) => n >= N.or[0] ? 3 : n >= N.or[1] ? 2 : n >= N.or[2] ? 1 : 0;
 export function garde(id, score, med) { const o = S[id] || {}, rec = score > (o.best || 0); S[id] = { best: Math.max(o.best || 0, Math.round(score)), med: Math.max(o.med || 0, med) }; try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { } return rec; }
+/** courses : meilleur temps ou plus grand nombre de takedowns */
+export const resultat = id => S[id]?.val || 0;
+export function noteCourse(id, val, med) { const o = S[id] || {}; S[id] = { ...o, val, med: Math.max(o.med || 0, med) }; try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { } }
