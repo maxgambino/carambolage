@@ -30,6 +30,9 @@ export function pilote() { const o = S.pilote || {}, xp = o.xp || 0; let n = 1; 
 const ecrit = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { } };
 export function gagneXp(x) { const a = pilote().n; S.pilote = { ...S.pilote, xp: (S.pilote?.xp || 0) + Math.round(x) }; ecrit(); const b = pilote().n; return { a, b, neuves: PEINTURES.filter(p => p[2] > a && p[2] <= b).map(p => p[0]) }; }
 export function peint(i) { S.pilote = { ...S.pilote, p: i }; ecrit(); }
+/** caractère de la conduite : 0 souple, 1 équilibrée, 2 vive */
+export const conduite = () => S.conduite ?? 0;
+export function noteConduite(i) { S.conduite = i; ecrit(); }
 /** meilleur tour d'une épreuve */
 export const tourRecord = id => S[id]?.tour || 0;
 export function noteTour(id, t) { if (!t || S[id]?.tour && S[id].tour <= t) return false; S[id] = { ...S[id], tour: t }; ecrit(); return true; }

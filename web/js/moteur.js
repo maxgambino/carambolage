@@ -9,14 +9,20 @@ export const VMAX = RAPPORTS.map(r => ROUGE / 9.549 * ROUE / r);
 const courbe = n => n < 1000 ? .5 : n < 5600 ? .62 + .38 * Math.sin((n - 1000) / 4600 * 1.5708) : 1 - ((n - 5600) / 2600) ** 2 * .14;
 /** adhérence en virage (m/s²) : forte, et qui monte avec la vitesse grâce à l'appui */
 export const tenue = V => 17 + 14 * clamp((V - 12) / 42, 0, 1);
+/** réglages de la direction au clavier. vif, puis lent : le volant part vite jusqu'à mi, puis se charge ; route : part du virage que la voiture prend d'elle-même quand on braque dedans ;
+ *  travers : angle (rad) face à la route au-delà duquel le braquage s'adoucit, sur la longueur doux ; rappel : retour du nez dans l'axe, touches lâchées */
+export const REG = { mi: .5, vif: 4.5, lent: 1.6, retour: 10, gain: 1, route: .3, travers: .04, doux: .22, rappel: 2.4 };
+/** trois caractères au choix du joueur, au menu ou en pleine course */
+export const TYPES = [['Souple', { mi: .5, vif: 3.6, lent: 1.2, retour: 9, gain: .9, route: .45, travers: .02, doux: .18, rappel: 3 }], ['Équilibrée', { ...REG }], ['Vive', { mi: .55, vif: 7, lent: 2.8, retour: 11, gain: 1, route: .15, travers: .12, doux: .32, rappel: 1.6 }]];
+export const regle = i => Object.assign(REG, TYPES[i][1]);
 export class Voiture {
   constructor(V = 0) { this.V = V; this.S = 0; this.w = 0; this.d = 0; this.vol = 0; this.gaz = 0; this.fre = 0; this.ax = 0; this.ay = 0; this.n = RALENTI; this.pat = 0; this.g = 0; while (this.g < 5 && V > VMAX[this.g] * .82) this.g++; this.passe = 0; this.sens = 0; this.tourne = 0; this.glisse = 0; this.gliA = 0; this.evt = null; this.rup = 0; this.drift = 0; }
   /** c : { x: -1..1 volant, gaz, frein, main, turbo } ; adh : adhérence du sol ; etat : 0..1 santé de la voiture */
   avance(dt, c, adh = 1, etat = 1) { const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; this.tourne = 0; for (let i = 0; i < n; i++) this.sous(h, c, adh, etat); }
   sous(h, c, adh, etat) {
     const V = this.V, sp = Math.max(Math.abs(V), .1), av = V >= 0 ? 1 : -1;
-    // volant au clavier : plein appui en 0,14 s à basse vitesse, 0,36 s à fond, retour au centre toujours plus vif
-    const cible = c.x, tx = Math.abs(cible) < Math.abs(this.vol) || cible * this.vol < 0 ? 9 : 7 - 4.2 * clamp(sp / 65, 0, 1); this.vol += clamp(cible - this.vol, -tx * h, tx * h);
+    // volant au clavier : direct à basse vitesse, progressif à haute vitesse, pour qu'un petit appui reste une petite correction
+    const cible = c.x, rap = clamp((sp - 8) / 32, 0, 1), tx = Math.abs(cible) < Math.abs(this.vol) || cible * this.vol < 0 ? REG.retour : lerp(7, Math.abs(this.vol) < REG.mi ? REG.vif : REG.lent, rap); this.vol += clamp(cible - this.vol, -tx * h, tx * h);
     this.gaz = lerp(this.gaz, c.gaz ? 1 : 0, 1 - Math.exp(-h * 14)); this.fre = lerp(this.fre, c.frein ? 1 : 0, 1 - Math.exp(-h * 16));
     // charges : le freinage charge l'avant, l'accélération charge l'arrière, l'air plaque la voiture
     const app = PORTANCE * V * V, L = A + B, tr = M * this.ax * H / L, Nf = Math.max(400, M * G * B / L + app * .45 - tr), Nr = Math.max(400, M * G * A / L + app * .55 + tr), mu = 2.05 * adh, mf = mu * Nf * .97, mr = mu * Nr * 1.05;
@@ -46,7 +52,8 @@ export class Voiture {
         v += (Fx / M * Math.cos(b) - Math.abs(Math.sin(b)) * (c.gaz ? 6 : 10)) * h;
       } else {
         // adhérence : le lacet demandé arrive sans dépasser, et la trajectoire suit le nez
-        const w = vol * Math.min(v / RAYON, prise * (c.frein ? 1.06 : 1)) + (c.aide || 0); this.w = lerp(this.w, w, 1 - Math.exp(-h * 11));
+        const max = prise * (c.frein ? 1.06 : 1), sv = Math.sign(vol), plus = Math.max(0, (c.e || 0) * sv), dose = 1 - rap * clamp((plus - REG.travers) / REG.doux, 0, .8), pli = rap * REG.route * Math.max(0, (c.k || 0) * sv) * v * Math.min(1, Math.abs(vol) / REG.mi) * sv;
+        const w = clamp(vol * Math.min(v / RAYON, max * REG.gain) * dose + pli, -max, max) + (c.aide || 0); this.w = lerp(this.w, w, 1 - Math.exp(-h * 11));
         om = clamp(b * 9, -prise * 1.15, prise * 1.15); b += (this.w - om) * h; v += (Fx / M * Math.cos(b) - Math.abs(this.w * v) * .055 - Math.max(0, Math.abs(b) - .1) * 14) * h;
       }
       this.V = v * Math.cos(b); this.S = -v * Math.sin(b); this.ay = lerp(this.ay, om * v, 1 - Math.exp(-h * 18));
