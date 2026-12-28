@@ -12,7 +12,7 @@ export class Piste {
     const inv = z => z.map(([a, b, k]) => [L - b, L - a, k]).reverse(); this.zd = sens > 0 ? J.droite : inv(J.gauche); this.zg = sens > 0 ? J.gauche : inv(J.droite); this.zone = [[], []];
     for (let i = 0; i < n; i++) { const s = (i + .5) * this.pas; for (const [q, Z] of [[0, this.zg], [1, this.zd]]) this.zone[q][i] = (Z.find(z => s >= z[0] && s < z[1]) || Z[Z.length - 1])[2]; }
     // distance au mur, resserrée en douceur avant chaque rétrécissement : on est guidé vers la route au lieu de percuter le bout d'une glissière
-    this.larg = [0, 1].map(q => Float64Array.from({ length: n }, (_, i) => { let m = 99; for (let j = -3; j * this.pas < 45; j++) m = Math.min(m, J.murs[this.zone[q][(i + j + n) % n]] + Math.max(0, j - 1) * this.pas * .11); return m; }));
+    this.larg = [0, 1].map(q => Float64Array.from({ length: n }, (_, i) => { let m = 99; for (let j = -3; j * this.pas < 51; j++) m = Math.min(m, J.murs[this.zone[q][(i + j + n) % n]] + Math.max(0, j - 4) * this.pas * .11); return m; }));
     this.tunnel = sens > 0 ? J.tunnel : [L - J.tunnel[1], L - J.tunnel[0]];
   }
   idx(s) { return mod(s, this.long) / this.pas; }

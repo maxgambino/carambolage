@@ -40,7 +40,7 @@ export class Circuit {
       if (b === 'rue') pave(s, 4, c * 16.1, 1, -.5, 12); else if (b === 'quai') pave(s, 4, c * 15.85, .6, -.5, 1.05); else if (b === 'tunnel') { pave(s, 4, c * 12.3, 1, -.5, 7.2); c > 0 && pave(s, 4, 0, 26, 7.1, 7.6); } else { pave(s, 4, c * 11.68, .56, -.5, b === 'pont' ? 1.3 : .95); if (b === 'mur' && sec) pave(s, 4, c * 17.4, .8, -.5, 12); } }
     st(RAPIER.ColliderDesc.cuboid(900, 1, 900).setTranslation(0, J.mer - 2.6, 0));
     for (const [t, l] of Object.entries(this.by)) for (const p of l) {
-      const b = { t, x: p.x, y: p.z ?? .15, z: -p.y, s: p.s || 1, q: new Q4().setFromAxisAngle(up, p.r), m: new M4() }; if (t === 'tree') st(RAPIER.ColliderDesc.cylinder(2, .2).setTranslation(b.x, b.y + 2, b.z)); else if (K[t] && !p.fixe) {
+      const b = { t, x: p.x, y: p.z ?? .15, z: -p.y, s: p.s || 1, q: new Q4().setFromAxisAngle(up, p.r), m: new M4() }; if (K[t] && !p.fixe) {
         const [m, cs] = K[t], rb = W.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(b.x, b.y + .004, b.z).setRotation(b.q).setAngularDamping(.4).setLinearDamping(.05)); for (const c of cs) { const d = c[0] === 'cyl' ? RAPIER.ColliderDesc.cylinder(c[1], c[2]).setTranslation(c[3], c[4], c[5]) : RAPIER.ColliderDesc.cuboid(c[1], c[2], c[3]).setTranslation(c[4], c[5], c[6]), k = W.createCollider(d.setMass(m / cs.length).setFriction(.6).setRestitution(.15).setCollisionGroups(grp(G_PROP, G_CAR | G_STATIC | G_PROP)), rb); this.byCol.set(k.handle, b); } rb.sleep(); b.rb = rb; }
       this.props.push(b); this.place(b);
     } this.par = {}; for (const b of this.props) (this.par[b.t] ??= []).push(b); this.vu = null; return W;

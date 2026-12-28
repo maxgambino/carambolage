@@ -21,16 +21,16 @@ Puis ouvrir http://localhost:8000.
 | ↑ | Accélérer |
 | ↓ | Freiner, puis marche arrière |
 | ← → | Tourner le volant |
-| Maj ou E | Frein à main, pour déraper |
-| Espace | Turbo, ralenti pendant un accident |
+| Espace | Frein à main, pour déraper ; ralenti pendant un accident |
+| Maj | Turbo |
 | E | Repartir tout de suite après un accident |
 | R | Recommencer |
 
 Le turbo se gagne en prenant des risques : frôler, rouler à contresens, déraper, rester dans l'aspiration. Pousser un rival dans un mur, dans le trafic ou à la mer compte comme un takedown : le turbo se remplit et la réserve s'agrandit. Même accidenté, on peut diriger sa carcasse vers un rival.
 
-La voiture du joueur a un vrai modèle de conduite (`web/js/moteur.js`) : adhérence avant et arrière, transfert de masse, appui aérodynamique, couple moteur, boîte à six rapports, rupteur, frein à main. Rien ne la guide : sans freiner avant un virage, elle part dans le mur. Le même régime moteur pilote le compte-tours et le son.
+La voiture du joueur a son propre modèle de conduite (`web/js/moteur.js`), dans l'esprit des jeux de course de rue : une direction nette qui ne rebondit pas, une forte adhérence qui monte avec la vitesse, et un dérapage déclenché au frein à main, que l'on tient au gaz et au volant. Dessous, un couple moteur, une boîte à six rapports et un rupteur, qui pilotent aussi le compte-tours et le son. Rien ne guide la voiture dans les virages. En ligne droite seulement, touches lâchées, un léger rappel remet le nez dans l'axe.
 
-Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 70 km/h environ contre un mur, ou quand la barre est vide. Un takedown en répare une partie. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
+Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 85 km/h environ droit dans un mur ; en biais, elle ripe et repart (`ripe`), ou quand la barre est vide. Un takedown en répare une partie. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
 
 Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
 
@@ -110,7 +110,7 @@ Pour contrôler l'image et le son :
 - `node rivaux.cjs <épreuve> <secondes> <graine>` : les pilotes automatiques seuls, avec la cause de chaque sortie (`trace.cjs` donne les deux secondes qui précèdent)
 - `node moteur.mjs` : le moteur de conduite seul (accélération, freinage, adhérence, dérapage), sans navigateur
 - `node conduite.cjs` : les mêmes réactions en jeu, au clavier
-- `node muret.cjs`, `node traverse.cjs`, `node envers.cjs` : la voiture ne colle pas aux murs, ne les traverse pas, casse quand il faut, et se remet dans le sens
+- `node muret.cjs`, `node traverse.cjs`, `node envers.cjs`, `node bouts.cjs` : la voiture ne colle pas aux murs ni aux rétrécissements, ne les traverse pas, casse quand il faut, et se remet dans le sens
 - `node regime.cjs sortie.wav` : enregistre le son du moteur sur un parcours type
 - `node derap.cjs` : un dérapage dans chaque virage
 - `node lieux.cjs`, `node ecrans.cjs` : le circuit et les écrans des courses en images
