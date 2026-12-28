@@ -31,7 +31,7 @@ Le turbo se gagne en prenant des risques : frôler, rouler à contresens, dérap
 
 La voiture du joueur a son propre modèle de conduite (`web/js/moteur.js`), dans l'esprit des jeux de course de rue : une direction nette qui ne rebondit pas, une forte adhérence qui monte avec la vitesse, et un dérapage déclenché au frein à main, que l'on tient au gaz et au volant. Dessous, un couple moteur, une boîte à six rapports et un rupteur, qui pilotent aussi le compte-tours et le son. À haute vitesse le volant est progressif, et le braquage s'adoucit quand le nez se met trop en travers de la route. Trois caractères au choix : souple, équilibrée, vive (`TYPES`). La voiture ne prend jamais un virage toute seule. En ligne droite seulement, touches lâchées, un léger rappel remet le nez dans l'axe.
 
-Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 85 km/h environ droit dans un mur ; en biais, elle ripe et repart (`ripe`), ou quand la barre est vide. Un takedown en répare une partie. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
+Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 85 km/h environ droit dans un mur ; en biais, elle ripe et repart (`ripe`), ou quand la barre est vide. Les six voitures sont à égalité : même masse, même moteur, même adhérence, mêmes seuils et même barème de dégâts pour le joueur et les rivaux (`carrosserie`, `blesse`, `FATAL`). Un choc entre pilotes abîme les deux autant ; juste après avoir été poussé, on tape le décor ou le trafic déséquilibré, donc plus fort. Une touche au coin arrière met la voiture en travers. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
 
 Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
 
@@ -112,6 +112,7 @@ Pour contrôler l'image et le son :
 - `node moteur.mjs` : le moteur de conduite seul (accélération, freinage, adhérence, dérapage), sans navigateur
 - `node conduite.cjs` : les mêmes réactions en jeu, au clavier
 - `node humain.cjs 60 .4 '{}' 0.22,1,2.2,1 vrai` : une course entière conduite comme une personne, avec un temps de réaction et des touches tout ou rien
+- `node egal.cjs` : le joueur percute un rival puis l'inverse, dans la même position, pour vérifier que les deux subissent la même chose
 - `node muret.cjs`, `node traverse.cjs`, `node envers.cjs`, `node bouts.cjs` : la voiture ne colle pas aux murs ni aux rétrécissements, ne les traverse pas, casse quand il faut, et se remet dans le sens
 - `node regime.cjs sortie.wav` : enregistre le son du moteur sur un parcours type
 - `node derap.cjs` : un dérapage dans chaque virage
