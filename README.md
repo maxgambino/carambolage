@@ -113,6 +113,7 @@ Pour contrôler l'image et le son :
 - `node conduite.cjs` : les mêmes réactions en jeu, au clavier
 - `node humain.cjs 60 .4 '{}' 0.22,1,2.2,1 vrai` : une course entière conduite comme une personne, avec un temps de réaction et des touches tout ou rien
 - `node egal.cjs` : le joueur percute un rival puis l'inverse, dans la même position, pour vérifier que les deux subissent la même chose
+- `node virages.cjs [type 0-2]` : combien la voiture tourne quand on garde la touche enfoncée, et la vitesse d'entrée maximale de chaque virage, gaz à fond ou pied levé
 - `node muret.cjs`, `node traverse.cjs`, `node envers.cjs`, `node bouts.cjs` : la voiture ne colle pas aux murs ni aux rétrécissements, ne les traverse pas, casse quand il faut, et se remet dans le sens
 - `node regime.cjs sortie.wav` : enregistre le son du moteur sur un parcours type
 - `node derap.cjs` : un dérapage dans chaque virage

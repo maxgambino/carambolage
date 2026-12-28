@@ -6,9 +6,9 @@ import { Traffic, LANES } from './traffic.js';
 import { Voiture, REG, tenue } from './moteur.js';
 import { K as MEUBLES } from './world.js';
 export const COURSES = [
-  { id: 'port', genre: 'course', nom: 'Sprint du port', brief: 'Deux tours contre cinq pilotes. Même voiture, mêmes chocs, mêmes dégâts pour tous.', sens: 1, tours: 2, rivaux: 5, force: .9, dense: 1, med: [1, 2, 3] },
+  { id: 'port', genre: 'course', nom: 'Sprint du port', brief: 'Deux tours contre cinq pilotes. Même voiture, mêmes chocs, mêmes dégâts pour tous.', sens: 1, tours: 2, rivaux: 5, force: .8, dense: 1, med: [1, 2, 3] },
   { id: 'chasse', genre: 'chasse', nom: 'La chasse', brief: 'Deux minutes. Une seule règle : sortir le plus de rivaux possible de la route.', sens: 1, temps: 120, rivaux: 5, force: .92, dense: .85, med: [4, 2, 1] },
-  { id: 'envers', genre: 'course', nom: 'À rebours', brief: 'Deux tours du circuit à l\'envers, trafic plus dense et pilotes plus agressifs.', sens: -1, tours: 2, rivaux: 5, force: .96, dense: 1.1, med: [1, 2, 3], apres: 'port' },
+  { id: 'envers', genre: 'course', nom: 'À rebours', brief: 'Deux tours du circuit à l\'envers, trafic plus dense et pilotes plus agressifs.', sens: -1, tours: 2, rivaux: 5, force: .82, dense: 1.1, med: [1, 2, 3], apres: 'port' },
 ];
 const PILOTES = [['Kessler', 0x1558c0], ['Ibarra', 0xe0a800], ['Novak', 0x14823c], ['Sorel', 0xd8dade], ['Okoye', 0x6a1fa0], ['Lindqvist', 0xe0560a]];
 /** ce que le moteur du joueur donne à chaque vitesse, sans puis avec turbo : les rivaux ont exactement la même voiture */
@@ -35,7 +35,7 @@ export class Course {
   }
   /** pose (ou remplace) la voiture d'un pilote sur la piste */
   met(r, d, l, sp) {
-    const { F } = this.h, o = this.p.at(d, l, _a); if (r.v && !r.v.dead) F().remove(r.v); const v = r.v = F().add('coupe', o.x, o.y + .04, o.z, Math.atan2(-o.fx, -o.fz), { player: r.joueur, paint: r.coul, m: 1500, speed: sp }); v.grip = r.joueur ? 4.4 : 3.4; v.cr = r; v.arr = 1; r.etat = 100; r.desaxe = 0; r.imp = r.vc = undefined; if (r.joueur) { v.rb.enableCcd(false); // l'anti-traversée figeait la voiture le long des murs
+    const { F } = this.h, o = this.p.at(d, l, _a); if (r.v && !r.v.dead) F().remove(r.v); const v = r.v = F().add('coupe', o.x, o.y + .04, o.z, Math.atan2(-o.fx, -o.fz), { player: r.joueur, paint: r.coul, m: 1500, speed: sp }); v.grip = 4.4; v.cr = r; v.arr = 1; r.etat = 100; r.desaxe = 0; r.imp = r.vc = undefined; if (r.joueur) { v.rb.enableCcd(false); // l'anti-traversée figeait la voiture le long des murs
       this.derive = false; this.inp = 0; this.virage = null; r.mot = new Voiture(sp); r.wp = undefined; r.envers = 0; } r.d = d; r.cible = r.but = l; r.hs = 0; r.sonne = 0; r.touche = null; if (r.joueur) this.h.joueur(v); this.repere(v); r.s = v.tr.s; r.l = v.tr.l;
   }
   // ------------------------------------------------------------------ pas de simulation
@@ -74,11 +74,11 @@ export class Course {
   /** conduite automatique : trajectoire, trafic, freinage avant virage, et l'envie de taper le joueur */
   conduit(r, dt) {
     const v = r.v, p = this.p, sp = Math.max(v.speed, 1), J = this.moi; v.arcade = false; if ((r.think -= dt) <= 0) { r.think = rand(.09, .15); this.choisit(r); }
-    r.cible += clamp(r.but - r.cible, -dt * (r.vise ? 12 : 8), dt * (r.vise ? 12 : 8)); const o = p.at(r.s + 7 + sp * .4, r.cible, _a), dx = o.x - v.pos.x, dz = o.z - v.pos.z, L2 = dx * dx + dz * dz; let st = Math.atan(2 * 2.7 * (-dx * v.fz + dz * v.fx) / L2); const mx = 2.7 * 29 / Math.max(sp * sp, 110); if (r.sonne > 0) st *= .4; v.steer = lerp(v.steer, clamp(st, -Math.min(mx, .45), Math.min(mx, .45)), 1 - Math.exp(-dt * 14)); v.arr = 1; this.tient(v, dt, r.sonne > 0 ? .45 : 1);
+    r.cible += clamp(r.but - r.cible, -dt * (r.vise ? 12 : 8), dt * (r.vise ? 12 : 8)); const o = p.at(r.s + 7 + sp * .4, r.cible, _a), dx = o.x - v.pos.x, dz = o.z - v.pos.z, L2 = dx * dx + dz * dz; let st = Math.atan(2 * 2.7 * (-dx * v.fz + dz * v.fx) / L2); const mx = 2.7 * 36 / Math.max(sp * sp, 110); if (r.sonne > 0) st *= .4; v.steer = lerp(v.steer, clamp(st, -Math.min(mx, .45), Math.min(mx, .45)), 1 - Math.exp(-dt * 14)); v.arr = 1; this.tient(v, dt, r.sonne > 0 ? .45 : 1);
     // même moteur, même adhérence que le joueur : seul change le talent, un peu plus ou un peu moins près de la limite
     const e = r.joueur ? 0 : r.d - J.d, T = clamp(this.E.force * r.k, .6, 1); let vm = 95; if (this.E.genre === 'chasse' && !this.vitrine) vm = J.v.wrecked ? 34 : clamp(Math.max(J.v.speed, 34) - (e - 14 * (r.i - 2)) * .22, 24, 64); if (r.joueur) vm = Math.max(44, Math.min(sp, 56));
     const lien = this.E.temps || r.joueur ? 1 : 1 - clamp(e / 1500, -.06, .06);                      // course : à peine plus prudent devant, à peine plus pressé derrière
-    for (let d = 8; d < 170; d += 14) { const k = Math.max(Math.abs(p.courbe(r.s + d)), 1e-4); let c = Math.sqrt(22 / k); c = Math.sqrt(tenue(c) * .73 * T * lien / k); vm = Math.min(vm, Math.sqrt(c * c + 24 * T * Math.max(0, d - 10))); } if (r.gene) vm = Math.min(vm, r.gene);
+    for (let d = 8; d < 170; d += 14) { const k = Math.max(Math.abs(p.courbe(r.s + d)), 1e-4); let c = Math.sqrt(28 / k); c = Math.sqrt(tenue(c) * .41 * T * lien / k); vm = Math.min(vm, Math.sqrt(c * c + 24 * T * Math.max(0, d - 10))); } if (r.gene) vm = Math.min(vm, r.gene);
     r.reserve = Math.min(1, r.reserve + dt * .035); const veut = vm > sp + 10 && sp > 32 && r.sonne <= 0; r.boost = veut && r.reserve > (r.boost ? .02 : .3); if (r.boost) r.reserve -= dt * .22; r.tur = lerp(r.tur, r.boost ? 1 : 0, 1 - Math.exp(-dt * 6));
     v.drive = clamp((vm - sp) * 2, -3, (pousse(sp, r.boost) + sp * .02) * T * lien * (.72 + .28 * clamp(r.etat / 45, .3, 1))); v.brake = sp > vm + 1.5 ? clamp((sp - vm) * .09, .05, 1) : 0; v.mat.userData.u.uTail.value = v.brake > .06 ? 3.4 : 1;
   }
@@ -87,7 +87,7 @@ export class Course {
     // attaque : à la hauteur d'un autre pilote, joueur ou non, il donne un coup de volant
     if (!r.joueur && !this.auto && this.t > 10 && r.att < 0) {
       let T = null, m = 99; for (const a of this.R) { if (a === r || a.v.wrecked || a.hs > 0 || a.fan > 0) continue; const d = Math.abs(p.ecart(r.s, a.s)); if (d < 6.5 && Math.abs(a.l - r.l) < 7.5 && d < m) { m = d; T = a; } }
-      if (T) { r.vise = true; r.but = T.l; if (r.att < -1.1) r.att = rand(8, 17) / (r.agr * this.E.force * (this.vengeance === r ? 2 : 1)); return; }
+      if (T) { r.vise = true; r.but = T.l; if (r.att < -1.1) r.att = rand(15, 28) / (r.agr * this.E.force * (this.vengeance === r ? 2 : 1)); return; }
     }
     let best = 1e9, but = r.cible, dur = 0; for (let c = mG; c <= mD + .01; c += 1.55) {
       let q = Math.abs(c - ligne) * .13 + Math.abs(c - r.but) * .1 + (c < 1 ? 2.4 + (1 - c) * .25 : 0); for (const o of this.h.F().list) { if (o === v || !o.tr) continue; const ds = p.ecart(r.s, o.tr.s); if (ds < -7 || ds > 110) continue; const dl = Math.abs(c - o.tr.l), larg = o.hw + 1.35; if (o.cr && !o.wrecked) { if (Math.abs(ds) < 6.5) { if (dl < larg + 1) q += 3.5; } else if (ds > 0 && sp - o.va > 1 && (ds - 5) / (sp - o.va) < 1.6 && dl < larg) q += 3.5; continue; } const vv = sp - o.va; if (vv < .5) continue; const t1 = Math.max(0, (ds - o.hl - 2.4) / vv), t2 = (ds + o.hl + 2.4) / vv; if (t1 > 3.4 || t2 < 0) continue;
@@ -106,7 +106,7 @@ export class Course {
     if (sol) {
       // en ligne droite, touches lâchées, un léger rappel remet le nez dans l'axe de la route : jamais dans un virage
       if (r.ripe > 0) { r.ripe -= dt; const sn = Math.sin(e); m.w = lerp(m.w, clamp(-sn * 9, -4, 4), .5); }
-      const w0 = m.V * .12, w1 = m.V * .32, kr = (p.courbe(q.s + w0) + p.courbe(q.s + w1)) / 2, ev = e - p.courbe(q.s + w0 / 2) * w1;   // ev : le nez par rapport à la route un tiers de seconde devant
+      const w0 = m.V * .12, w1 = m.V * .32, kr = (p.courbe(q.s + w0) + p.courbe(q.s + w1)) / 2, cote = Math.sign(m.vol) || x; let tourne = 0, fort = 0; for (let t = .1; t < .85; t += .2) { tourne += p.courbe(q.s + m.V * t) * m.V * .2 * cote; fort = Math.max(fort, tourne); } const ev = e - cote * fort;   // ev : le nez, au-delà de ce que la route va demander dans les huit dixièmes qui viennent
       const aide = r.ripe > 0 ? clamp(-Math.sin(e) * 9, -4, 4) : !x && !m.drift && m.V > 14 ? -clamp(e, -.12, .12) * REG.rappel * clamp(1 - Math.abs(kr) * 400, 0, 1) * clamp((.5 - Math.abs(e)) * 5, 0, 1) : 0;
       m.avance(dt, { x, gaz, frein, main, turbo, aide, k: kr, e: ev }, 1 - marche * .2, clamp(this.etat / 45, .3, 1)); m.V -= 9.81 * pente * dt + marche * clamp(m.V, -1, 1) * 2.5 * dt; const t = m.tourne, c = Math.cos(t), s = Math.sin(t), gx = fx * c - fz * s, gz = fz * c + fx * s, [ax, az] = this.redresse(v, dt, av, -pente * fx, -pente * fz);
       rb.setLinvel({ x: gx * m.V - gz * m.S, y: pente * m.V + clamp(-haut * 14, -5, 5) + 9.81 * dt, z: gz * m.V + gx * m.S }, true); r.wp = t / dt; rb.setAngvel({ x: ax, y: -r.wp, z: az }, true);
@@ -139,7 +139,7 @@ export class Course {
   /** la voiture d'un pilote encaisse n points de dégâts sur 100 ; à zéro, c'est l'accident. Même barème pour le joueur et les rivaux.
    *  Juste après avoir été poussé par un autre pilote, on tape le décor ou le trafic déséquilibré, donc bien plus fort */
   blesse(n, cause, r = this.moi) {
-    const v = r.v, a = r.etat; if (v.wrecked || r.joueur && this.auto || n <= 0) return false; if (r.fan > 0) n *= .25; else n *= cause === 'percute' ? 1 : r.desaxe > 0 ? 2.2 : .7; r.etat = Math.max(0, a - n);
+    const v = r.v, a = r.etat; if (v.wrecked || r.joueur && this.auto || n <= 0) return false; if (r.fan > 0) n *= .25; else n *= cause === 'percute' ? .85 : r.desaxe > 0 ? 1.6 : .55; r.etat = Math.max(0, a - n);
     if (r.joueur) { if (n > 2) { if (this.virage) this.virage.ok = false; this.douleur = 1; } if (a > 30 && r.etat <= 30 && r.etat > 0) { this.h.toast('Voiture très abîmée', 'boum', 1700); this.h.snd.bip(300, .3, .12, 'sawtooth', 0, 180); } }
     if (r.etat > 0) return false; this.epave(v, cause); this.h.wreck(v); return true;
   }
@@ -253,7 +253,7 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
     if (G.state === 'intro') { const h = G.t / 5.6, e = h * (2 - h), o = p.at(J.d + lerp(74, 20, e), lerp(-9, -6.5, e), _a); c.position.set(o.x, o.y + lerp(7, 1.5, e), o.z); this.borne(c.position); const q = p.at(J.d + 14, 4, _a); c.lookAt(q.x, q.y + 1, q.z); this.foyer = _p.set(q.x, q.y, q.z); return 46; }
     if (['choc', 'arrivee', 'end'].includes(G.state)) { const ar = G.state !== 'choc'; if (G.drag > 0) G.drag -= rdt; else G.yaw += rdt * (ar ? .3 : .22); const far = ar ? 6.4 : 8.5, pt = G.pitch; _v.set(Math.sin(G.yaw) * Math.cos(pt), Math.sin(pt), Math.cos(G.yaw) * Math.cos(pt)).multiplyScalar(far).add(v.pos); _v.y += .4; this.borne(_v); if (this.camD !== ar) { this.camD = ar; this.camP.copy(_v); this.camT.copy(v.pos); } if (ar) this.camP.copy(_v); else this.camP.lerp(_v, k(5)); this.camP.y = Math.max(this.camP.y, .6); _w.copy(v.pos); _w.y += .7; this.camT.lerp(_w, k(16)); c.position.copy(this.camP); c.lookAt(this.camT); this.foyer = this.camT; return 54; }
     // poursuite : basse et proche, elle suit la trajectoire avec un léger retard, recule à l'accélération et s'ouvre avec la vitesse
-    const sp = Math.max(v.speed, 0), vif = clamp((sp - 12) / 60, 0, 1); _v.set(v.fx, 0, v.fz).normalize(); _w.copy(v.vel).setY(0); if (_w.length() > 5 && sp > 4) _v.lerp(_w.normalize(), .6).normalize(); const a = Math.atan2(_v.x, _v.z); if (this.camD === null || typeof this.camD !== 'object' || !this.camD) this.camD = { a, y: v.pos.y, r: 0, d: 0, w: 0 }; const D = this.camD; let da = a - D.a; da = Math.atan2(Math.sin(da), Math.cos(da)); D.a += da * k(this.derive ? 3.8 : 3.6); D.v = lerp(D.v || 0, da * .5, k(7)); D.y = lerp(D.y, v.pos.y, k(v.air ? 6 : 18)); this.coup = (this.coup || 0) * Math.exp(-rdt * 7); D.d = lerp(D.d, clamp(this.acc * .035, -.7, .6), k(3.5)); const dist = v.box[1] + 3.5 + D.d + this.coup;
+    const sp = Math.max(v.speed, 0), vif = clamp((sp - 12) / 60, 0, 1); _v.set(v.fx, 0, v.fz).normalize(); _w.copy(v.vel).setY(0); if (_w.length() > 5 && sp > 4) _v.lerp(_w.normalize(), .6).normalize(); const a = Math.atan2(_v.x, _v.z); if (this.camD === null || typeof this.camD !== 'object' || !this.camD) this.camD = { a, y: v.pos.y, r: 0, d: 0, w: 0 }; const D = this.camD; let da = a - D.a; da = Math.atan2(Math.sin(da), Math.cos(da)); D.a += da * k(this.derive ? 3.8 : 4.4); D.v = lerp(D.v || 0, da * .5, k(7)); D.y = lerp(D.y, v.pos.y, k(v.air ? 6 : 18)); this.coup = (this.coup || 0) * Math.exp(-rdt * 7); D.d = lerp(D.d, clamp(this.acc * .035, -.7, .6), k(3.5)); const dist = v.box[1] + 3.5 + D.d + this.coup;
     // le regard entre dans le virage avant la caméra : la voiture se déporte et montre son flanc
     this.camP.set(v.pos.x - Math.sin(D.a) * dist, D.y + 2.3 - vif * .2, v.pos.z - Math.cos(D.a) * dist); this.borne(this.camP, .5); c.position.copy(this.camP); { const g = D.a + D.v, X = this.camP.x + Math.sin(g) * (dist + 9), Z = this.camP.z + Math.cos(g) * (dist + 9); this.camT.set(X, D.y + .95, Z); } if (sp > 5) { const o = p.at(J.s + 14, 0, _a); this.camT.y = lerp(this.camT.y, o.y + .95, .5); } c.lookAt(this.camT);
     D.r = lerp(D.r, clamp(-this.inp * vif * .035 - (this.derive ? this.dS * .025 : 0), -.07, .07), k(4)); c.rotateZ(D.r); const t = this.t, b = vif * vif * .009 + G.turbo * .008; c.position.y += (Math.sin(t * 71) + Math.sin(t * 113 + 1)) * b * .6; c.position.x += Math.sin(t * 89 + 2) * b * .6; c.rotateX(Math.sin(t * 97) * b * .05); this.foyer = _p.copy(v.pos); return 57 + vif * 17 + G.turbo * 9;
