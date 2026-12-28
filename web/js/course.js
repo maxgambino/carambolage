@@ -7,7 +7,7 @@ import { Voiture, REG, tenue } from './moteur.js';
 import { K as MEUBLES } from './world.js';
 export const COURSES = [
   { id: 'port', genre: 'course', nom: 'Sprint du port', brief: 'Deux tours contre cinq pilotes. Même voiture, mêmes chocs, mêmes dégâts pour tous.', sens: 1, tours: 2, rivaux: 5, force: .8, dense: .85, med: [1, 2, 3] },
-  { id: 'chasse', genre: 'chasse', nom: 'La chasse', brief: 'Deux minutes. Une seule règle : sortir le plus de rivaux possible de la route.', sens: 1, temps: 120, rivaux: 5, force: .9, dense: .72, med: [7, 4, 2] },
+  { id: 'chasse', genre: 'chasse', nom: 'La chasse', brief: 'Deux minutes. Une seule règle : sortir le plus de rivaux possible de la route.', sens: 1, temps: 120, rivaux: 5, force: .9, dense: .72, med: [4, 2, 1] },
   { id: 'envers', genre: 'course', nom: 'À rebours', brief: 'Deux tours du circuit à l\'envers, trafic plus dense et pilotes plus agressifs.', sens: -1, tours: 2, rivaux: 5, force: .76, dense: .95, med: [1, 2, 3], apres: 'port' },
 ];
 const PILOTES = [['Kessler', 0x1558c0], ['Ibarra', 0xe0a800], ['Novak', 0x14823c], ['Sorel', 0xd8dade], ['Okoye', 0x6a1fa0], ['Lindqvist', 0xe0560a]];
@@ -15,6 +15,10 @@ const PILOTES = [['Kessler', 0x1558c0], ['Ibarra', 0xe0a800], ['Novak', 0x14823c
 const PUISSANCE = [false, true].map(turbo => Array.from({ length: 96 }, (_, V) => { const m = new Voiture(V); m.gaz = 1; for (let i = 0; i < 24; i++) m.avance(1 / 60, { x: 0, gaz: true, frein: false, main: false, turbo }); return (m.V - V) / .4; }));
 const pousse = (V, turbo) => { const t = PUISSANCE[+turbo], x = clamp(V, 0, 94.9), i = x | 0; return lerp(t[i], t[i + 1], x - i); };
 /** au-delà, tout pilote est à l'accident : mur ou arbre, face à face, poids lourd, arrière d'une voiture (m/s perdus d'un coup) */
+/** ce que coûte un choc contre le décor, selon la vitesse perdue (m/s) : comme l'énergie, deux fois plus vite fait quatre fois plus mal. On peut frotter, pas s'écraser */
+const dur_ = vn => .21 * Math.max(0, vn - 1) ** 2;
+/** mobilier scellé dans le trottoir : il casse, mais il se paie */
+const SCELLE = new Set(['tree', 'lamp', 'signal', 'bollard', 'shelter', 'pump', 'morris', 'kiosque', 'mailbox', 'cabinet', 'bench']);
 const FATAL = { mur: 24, face: 29, lourd: 25, dos: 36, pilote: 20 };
 /** vitesse d'un coup de volant, en travers de la route (m/s) */
 const ELAN = 6.5;
@@ -71,7 +75,7 @@ export class Course {
   decor(r) {
     const v = r.v, i = r.imp; r.imp = null; if (!i || v.wrecked || this.t - (r.vehic ?? -9) < .4) return; const { perte, cote, cause } = i;
     if (this.t - (r.choc ?? -9) < .3 && perte < 12) return; r.choc = r.mur = this.t; this.choque(v, cote, perte, perte > 9); const G = this.h.G; if (r.joueur) { G.shake = Math.max(G.shake, clamp(perte * .055, .1, .9)); if (perte > 6) G.hitStop = Math.max(G.hitStop, .05); }
-    if (perte > FATAL.mur && r.fan <= 0) { this.epave(v, cause); this.h.wreck(v); } else if (!this.blesse((perte - 1.5) * 1.6, cause, r, cause === 'mur' ? cote > 0 ? 3 : 2 : 0) && cause === 'mur') this.ripe(v, cote, i.f * (1 - clamp(perte * .014, 0, .4)), 1.6 + perte * .08);
+    if (perte > FATAL.mur && r.fan <= 0) { this.epave(v, cause); this.h.wreck(v); } else if (!this.blesse(dur_(perte), cause, r, cause === 'mur' ? cote > 0 ? 3 : 2 : 0) && cause === 'mur') this.ripe(v, cote, i.f * (1 - clamp(perte * .014, 0, .4)), 1.6 + perte * .08);
   }
   get auto() { return this.vitrine || this.fin > 0; }
   /** conduite automatique : trajectoire, trafic, freinage avant virage, et l'envie de taper le joueur */
@@ -144,7 +148,7 @@ export class Course {
   /** la voiture d'un pilote encaisse n points de dégâts sur 100 ; à zéro, c'est l'accident. Même barème pour le joueur et les rivaux.
    *  Juste après avoir été poussé par un autre pilote, on tape le décor ou le trafic déséquilibré, donc bien plus fort */
   blesse(n, cause, r = this.moi, z = -1) {
-    const v = r.v, a = r.etat; if (v.wrecked || r.joueur && this.auto || n <= 0) return false; if (r.fan > 0) n *= .25; else n *= cause === 'percute' ? .85 : r.desaxe > 0 ? 1.6 : .55; if (z >= 0) { const b = r.z[z]; n *= 1 + .7 * b; r.z[z] = Math.min(1, b + n / 42); this.tole(r, z, n, b); } r.etat = Math.max(0, a - n);   // une tôle déjà enfoncée protège moins : revenir sur le même côté paie
+    const v = r.v, a = r.etat; if (v.wrecked || r.joueur && this.auto || n <= 0) return false; if (r.fan > 0) n *= .25; else n *= cause === 'percute' ? 1 : r.desaxe > 0 ? .8 : .55; if (z >= 0) { const b = r.z[z]; n *= 1 + .5 * b; r.z[z] = Math.min(1, b + n / 42); this.tole(r, z, n, b); } r.etat = Math.max(0, a - n);   // une tôle déjà enfoncée protège moins : revenir sur le même côté paie
     if (r.joueur) { if (n > 2) { if (this.virage) this.virage.ok = false; this.douleur = 1; } if (a > 30 && r.etat <= 30 && r.etat > 0) { this.h.toast('Voiture très abîmée', 'boum', 1700); this.h.snd.bip(300, .3, .12, 'sawtooth', 0, 180); } }
     if (r.etat > 0) return false; this.epave(v, cause); this.h.wreck(v); return true;
   }
@@ -160,8 +164,8 @@ export class Course {
       const m = this.p.mur(r.s, c) - .16 - e, over = q.l * c - m; if (over < -.35) continue; const vn = (v.vel.x * rx + v.vel.z * rz) * c, neuf = this.t - (r.mur ?? -9) > .35 && vn > 1.5, la = over > -.12 || vn * dt * 2 > -over;
       if (vn > FATAL.mur && r.fan <= 0) { if (la) { this.epave(v, 'mur'); this.choque(v, c, vn, true); this.h.wreck(v); return; } continue; }
       if (vn > -.4 && over > -.2) {
-        r.mur = this.t; if (this.blesse(neuf ? (vn - 1.5) * 1.6 : dt * 1.5 * clamp(v.speed / 20, 0, 1), 'mur', r, c > 0 ? 3 : 2)) return;
-        const j = (vn + .5 + Math.max(0, over) * 4) * v.m; v.rb.applyImpulse({ x: -rx * c * j, y: 0, z: -rz * c * j }, true); const a = v.rb.angvel(); v.rb.setAngvel({ x: a.x * .8, y: lerp(a.y, clamp(sin, -.5, .5) * 5 + (sin * c > 0 ? c * .4 : 0) - this.p.courbe(r.s) * v.speed, .35), z: a.z * .8 }, true); const l = v.rb.linvel(), f = neuf ? 1 - clamp((vn - 1) * .02, 0, .36) : 1 - dt * .15; v.rb.setLinvel({ x: l.x * f, y: l.y, z: l.z * f }, true); this.choque(v, c, vn);
+        r.mur = this.t; if (this.blesse(neuf ? dur_(vn) : dt * 1.5 * clamp(v.speed / 20, 0, 1), 'mur', r, c > 0 ? 3 : 2)) return;
+        const j = (vn + .5 + Math.max(0, over) * 4) * v.m; v.rb.applyImpulse({ x: -rx * c * j, y: 0, z: -rz * c * j }, true); const a = v.rb.angvel(); v.rb.setAngvel({ x: a.x * .8, y: lerp(a.y, clamp(sin, -.5, .5) * 5 + (sin * c > 0 ? c * .4 : 0) - this.p.courbe(r.s) * v.speed, .35), z: a.z * .8 }, true); const l = v.rb.linvel(), f = neuf ? 1 - clamp((vn - 1) * .026, 0, .45) : 1 - dt * .15; v.rb.setLinvel({ x: l.x * f, y: l.y, z: l.z * f }, true); this.choque(v, c, vn);
       }
     }
   }
@@ -171,7 +175,7 @@ export class Course {
     for (const c of [1, -1]) {
       const over = q.l * c - (this.p.mur(r.s, c) - .16 - e), vn = (l.x * rx + l.z * rz) * c; if (over + vn * dt < 0 || vn < -.3 && over < .1) continue; if (over > 2.5) { this.met(r, r.d, this.voieLibre(r.d), 30); r.fan = 1.5; return; }
       let f = l.x * q.fx + l.z * q.fz, n = -(.5 + Math.max(0, over) * 7); const neuf = this.t - (r.mur ?? -9) > .35 && vn > 1.5, dur = neuf ? 0 : Math.min(Math.max(vn, 0) / dt, 60); r.mur = this.t;
-      if (neuf) { this.choque(v, c, vn, vn > 9); if (vn > FATAL.mur && r.fan <= 0) { this.epave(v, 'mur'); this.h.wreck(v); return; } f *= 1 - clamp((vn - 1) * .02, 0, .36); n = -(.6 + vn * .3); G.shake = Math.max(G.shake, clamp(vn * .055, .1, .8)); if (vn > 6) G.hitStop = Math.max(G.hitStop, .05); if (this.blesse((vn - 1.5) * 1.6, 'mur', r, c > 0 ? 3 : 2)) return; }
+      if (neuf) { this.choque(v, c, vn, vn > 9); if (vn > FATAL.mur && r.fan <= 0) { this.epave(v, 'mur'); this.h.wreck(v); return; } f *= 1 - clamp((vn - 1) * .026, 0, .45); n = -(.6 + vn * .3); G.shake = Math.max(G.shake, clamp(vn * .055, .1, .8)); if (vn > 6) G.hitStop = Math.max(G.hitStop, .05); if (this.blesse(dur_(vn), 'mur', r, c > 0 ? 3 : 2)) return; }
       else { f -= Math.sign(f) * Math.min(Math.abs(f), (5 + dur * .42) * dt); this.choque(v, c, 1.2); if (this.blesse(dt * (1.5 + dur * .16) * clamp(Math.abs(f) / 20, 0, 1), 'mur', r, c > 0 ? 3 : 2)) return; }
 if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q.fx * f + rx * n * c, y: l.y, z: q.fz * f + rz * n * c }, true); const a = v.rb.angvel(); v.rb.setAngvel({ x: a.x, y: lerp(a.y, clamp((sin + c * .03) * 7, -2.4, 2.4) - this.p.courbe(r.s) * f, .3), z: a.z }, true); } return;
     }
@@ -191,18 +195,18 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
   /** pilote contre pilote, à armes égales. Deux masses égales qui se heurtent : chacune prend une part de l'élan de l'autre, donc la voiture visée est chassée et celle qui frappe s'arrête presque sur le côté.
    *  Les dégâts dépendent de la violence du choc, et surtout de qui l'a lancé : celui qui arrive avec l'élan en rend le triple de ce qu'il prend. La règle est la même pour les six */
   carrosserie(r, v, o, dir, tot) {
-    const a = o.cr, q = v.tr, rx = -q.fz, rz = q.fx, porte = r.assaut || a.assaut, neuf = !!porte || !(r.touche && r.touche.par === a && r.touche.t < .35), ec = this.p.ecart(q.s, o.tr.s), ds = Math.abs(ec), bout = ds > 3.6, cote = Math.sign(q.l - o.tr.l) || 1; r.touche = { par: a, t: 0 }; r.vehic = this.t;
+    const a = o.cr, q = v.tr, rx = -q.fz, rz = q.fx, porte = r.assaut || a.assaut, neuf = !!porte || !(r.touche && r.touche.par === a && r.touche.t < .35), ec = this.p.ecart(q.s, o.tr.s), ds = Math.abs(ec), bout = ds > 3.6, cote = Math.sign(q.l - o.tr.l) || 1; const colle = r.touche && r.touche.par === a ? Math.min(r.touche.t, .1) : 0; r.touche = { par: a, t: 0 }; r.vehic = this.t;
     const l = v.rb.linvel(), w = v.rb.angvel(); let f = l.x * q.fx + l.z * q.fz, lat = clamp(l.x * rx + l.z * rz, -9, 9);
     // qui arrive sur l'autre, et à quelle vitesse, en travers de la route
-    const vr = v.prevV.x * rx + v.prevV.z * rz, vo = o.prevV.x * rx + o.prevV.z * rz, mien = Math.max(-vr * cote, r.assaut && r.assaut.c === -cote ? ELAN : 0, 0), sien = Math.max(vo * cote, a.assaut && a.assaut.c === cote ? ELAN : 0, 0), app = Math.min(mien + sien, 14), derriere = bout && ec < 0;
-    const part = bout ? derriere ? 1 : 0 : mien + sien > .4 ? sien / (mien + sien) : .5, prix = lerp(.45, 1.35, part);           // part : 1 si l'on subit, 0 si l'on frappe
+    const vr = v.prevV.x * rx + v.prevV.z * rz, vo = o.prevV.x * rx + o.prevV.z * rz, mien = Math.max(-vr * cote, r.assaut && r.assaut.c === -cote ? ELAN : 0, 0), sien = Math.max(vo * cote, a.assaut && a.assaut.c === cote ? ELAN : 0, 0), app = Math.min(mien + sien, 14), derriere = bout && ec < 0; if (bout) tot = Math.max(tot, Math.abs((v.prevV.x - o.prevV.x) * q.fx + (v.prevV.z - o.prevV.z) * q.fz) * .55);   // à l'arrière, c'est la vitesse d'arrivée qui compte
+    const part = bout ? derriere ? 1 : 0 : mien + sien > .4 ? sien / (mien + sien) : .5, prix = lerp(bout ? .22 : .4, 1.3, part);           // part : 1 si l'on subit, 0 si l'on frappe
     if (neuf && !bout) { const moy = cote * (sien - mien) / 2; lat = clamp(moy + cote * app * .3, -9, 9); lat = cote * Math.max(cote * lat, .3); } if (!bout) f = Math.max(f, v.va - 2);
-    v.rb.setLinvel({ x: q.fx * f + rx * lat, y: Math.min(l.y, .6), z: q.fz * f + rz * lat }, true); v.rb.setAngvel({ x: w.x * .3, y: clamp(w.y, -1.3, 1.3), z: w.z * .3 }, true); if (!neuf) return;
+    v.rb.setLinvel({ x: q.fx * f + rx * lat, y: Math.min(l.y, .6), z: q.fz * f + rz * lat }, true); v.rb.setAngvel({ x: w.x * .3, y: clamp(w.y, -1.3, 1.3), z: w.z * .3 }, true); if (!neuf) { if (!bout && colle && v.speed > 12) { r.lime = (r.lime || 0) + colle * lerp(1.2, 3.2, part); if (r.lime > .5) { const n = r.lime; r.lime = 0; this.blesse(n, 'percute', r, cote > 0 ? 2 : 3); } } return; }   // flanc contre flanc : la tôle se lime, surtout chez celui qu'on pousse
     if (r.assaut) r.fini_ = this.t; const G = this.h.G; if (r.joueur || a.joueur) { G.shake = Math.max(G.shake, clamp(.08 + app * .04 + tot * .03, .1, .6)); if (app > 5 || bout && tot > 4) G.hitStop = Math.max(G.hitStop, .05); }
     const dur = Math.min(app + (bout ? tot : 0), 12); r.sonne = Math.max(r.sonne, .15 + dur * .07 * prix); if (dur > 2.5 && part > .4) r.desaxe = 1.6; if (part > .4 && dur > 3 && !r.joueur && r.haine !== a && Math.random() < (a.joueur ? .6 : .35)) { r.haine = a; r.att = Math.min(r.att, rand(1.5, 4)); }   // un rival frappé n'oublie pas
     const coin = Math.abs(q.l - o.tr.l), travers = derriere && coin > .45 && coin < 2.2 && tot > 1.2; if (travers) { const y = clamp(.7 + tot * .16, 0, 2.2) * -cote; v.rb.setAngvel({ x: w.x * .3, y: -y, z: w.z * .3 }, true); r.sonne = Math.max(r.sonne, .8); r.desaxe = 2; }   // touché au coin arrière : la voiture part en travers, comme dans une interception
     if (tot > FATAL.pilote && r.fan <= 0) { this.epave(v, 'percute'); this.h.wreck(v); return; }
-    const n = (bout ? clamp((tot - .7) * 2.3, .5, 26) : clamp(.5 + app * 1.75, .8, 22)) * prix, av = r.etat; this.blesse(n, 'percute', r, bout ? derriere ? 1 : 0 : cote > 0 ? 2 : 3); const pris = av - r.etat;
+    const n = (bout ? clamp((tot - .7) * 1.3, .3, 15) : clamp(app * 1.02, .4, 12)) * prix * (this.t - (r.cogne?.[a.i] ?? -9) < 1.2 ? .35 : 1), av = r.etat; (r.cogne ??= {})[a.i] = this.t; this.blesse(n, 'percute', r, bout ? derriere ? 1 : 0 : cote > 0 ? 2 : 3); const pris = av - r.etat;
     if (a.joueur && part > .5 && pris > 3 && !this.auto) { r.pris = { n: Math.round(pris), t: 1.1 }; this.risque(travers ? 'Coin arrière' : bout ? 'Percussion arrière' : a.assaut ? 'Coup de volant' : 'Coup de portière', pris * 14, .03 + pris * .006); }
   }
   // ------------------------------------------------------------------ attaques, les mêmes pour les six pilotes
@@ -216,7 +220,7 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
     r.recup -= dt; const v = r.v, q = v.tr, A = r.assaut, rx = -q.fz, rz = q.fx;
     if (A) { if (r.touche && r.touche.t < .05 && r.fini_ > this.t - .1 || (A.t -= dt) <= 0) r.assaut = null; else { const l = v.rb.linvel(), f = l.x * q.fx + l.z * q.fz; v.rb.setLinvel({ x: q.fx * f + rx * A.c * ELAN, y: l.y, z: q.fz * f + rz * A.c * ELAN }, true); } }
     // coincé entre un mur et une autre voiture : la tôle se fait broyer
-    const T = r.touche; if (T && T.t < .15 && !T.par.v.wrecked) { const c = Math.sign(q.l) || 1; if (this.p.mur(q.s, c) - Math.abs(q.l) < v.hw + .75 && (T.par.l - r.l) * c < -1 && Math.abs(this.p.ecart(r.s, T.par.s)) < 3.6 && v.speed > 15) { this.blesse(dt * 15, 'mur', r, c > 0 ? 3 : 2); this.choque(v, c, 1); } }
+    const T = r.touche; if (T && T.t < .15 && !T.par.v.wrecked) { const c = Math.sign(q.l) || 1; if (this.p.mur(q.s, c) - Math.abs(q.l) < v.hw + .75 && (T.par.l - r.l) * c < -1 && Math.abs(this.p.ecart(r.s, T.par.s)) < 3.6 && v.speed > 15) { this.blesse(dt * 13, 'mur', r, c > 0 ? 3 : 2); this.choque(v, c, 1); } }
     if (r.pris && (r.pris.t -= dt) <= 0) r.pris = null; if (!r.joueur || this.auto) v.grip = r.sonne > 0 ? 1.1 : 4.4 * (1 - .08 * Math.max(r.z[2], r.z[3]));
   }
   /** ce que la voiture a encore dans le ventre : l'avant abîmé, le moteur souffre */
@@ -228,9 +232,9 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
     else { const L = c > 0 ? 'R' : 'L'; if (passe(.35)) F.detach(v, 'mirror_' + L, 3); if (passe(.6)) this.h.vitres(v); if (passe(.85)) F.ajar(v, 'door_F' + L, rand(.25, .5)); }
   }
   /** du mobilier fauché : la voiture ralentit et s'abîme selon ce qu'elle renverse */
-  mobilier(v, o) { if (o.tape > this.t - 1) return; o.tape = this.t; const m = Math.min(MEUBLES[o.t]?.[0] || 20, 300), s = v.vel.length(), l = v.rb.linvel(), f = 1 - m / (m + 1320) * .6; if (o.rb && s > 9) { const q = v.tr, c = Math.sign((o.x - v.pos.x) * -v.fz + (o.z - v.pos.z) * v.fx) || Math.sign(q.l) || 1, k = Math.min(s * .16, 9) + 2; o.rb.setLinvel({ x: l.x * .85 - v.fz * c * k, y: 3 + s * .07, z: l.z * .85 + v.fx * c * k }, true); o.rb.setAngvel({ x: rand(-4, 4), y: rand(-5, 5), z: rand(-4, 4) }, true); } v.rb.setLinvel({ x: l.x * f, y: l.y, z: l.z * f }, true); if (v.cr.joueur) this.h.G.shake = Math.max(this.h.G.shake, clamp(m * s * .00009, .04, .4)); this.blesse(clamp(m * s * .0007, 0, 7), 'decor', v.cr, 0); }
+  mobilier(v, o) { if (o.tape > this.t - 1) return; o.tape = this.t; const m = Math.min((MEUBLES[o.t]?.[0] || 20) * (SCELLE.has(o.t) ? 3 : 1), 1000), s = v.vel.length(), l = v.rb.linvel(), f = 1 - m / (m + 1320) * .6; if (o.rb && s > 9) { const q = v.tr, c = Math.sign((o.x - v.pos.x) * -v.fz + (o.z - v.pos.z) * v.fx) || Math.sign(q.l) || 1, k = Math.min(s * .16, 9) + 2; o.rb.setLinvel({ x: l.x * .85 - v.fz * c * k, y: 3 + s * .07, z: l.z * .85 + v.fx * c * k }, true); o.rb.setAngvel({ x: rand(-4, 4), y: rand(-5, 5), z: rand(-4, 4) }, true); } v.rb.setLinvel({ x: l.x * f, y: l.y, z: l.z * f }, true); if (v.cr.joueur) this.h.G.shake = Math.max(this.h.G.shake, clamp(m * s * .00005, .04, .8)); this.blesse(clamp(m * s * .0006, 0, 32), 'decor', v.cr, 0); }
   /** arbre ou obstacle fixe planté sur le trottoir (les murs sont traités par frotte) */
-  obstacle(r, dir, pt) { const v = r.v, q = v.tr, h = pt.y - q.y, L = Math.abs((pt.x - v.pos.x) * -q.fz + (pt.z - v.pos.z) * q.fx + q.l); if (Math.abs(dir.y) > .6 || h < .35 || L < 12.4 || L > this.p.mur(q.s, q.l) - .8 || r.arbre > this.t - .5) return; r.arbre = this.t; const vn = Math.abs(v.prevV.x * dir.x + v.prevV.z * dir.z); if (vn > FATAL.mur && r.fan <= 0) { this.epave(v, 'arbre'); this.h.wreck(v); } else this.blesse(vn * 1.4, 'arbre', r, 0); }
+  obstacle(r, dir, pt) { const v = r.v, q = v.tr, h = pt.y - q.y, L = Math.abs((pt.x - v.pos.x) * -q.fz + (pt.z - v.pos.z) * q.fx + q.l); if (Math.abs(dir.y) > .6 || h < .35 || L < 12.4 || L > this.p.mur(q.s, q.l) - .8 || r.arbre > this.t - .5) return; r.arbre = this.t; const vn = Math.abs(v.prevV.x * dir.x + v.prevV.z * dir.z); if (vn > FATAL.mur && r.fan <= 0) { this.epave(v, 'arbre'); this.h.wreck(v); } else this.blesse(dur_(vn) * 1.2, 'arbre', r, 0); }
   /** un pilote contre le trafic : la vitesse perdue dépend des masses et de l'angle ; de face ou contre un poids lourd, c'est l'accident */
   percute(r, v, o, dir) {
     const q = v.tr, G = this.h.G, face = o.va < -3, gros = o.m > 3000, vis = clamp((v.hw + o.hw - Math.abs(o.tr.l - q.l)) / (2 * v.hw), 0, 1), f = Math.abs(v.va - o.va), bout = Math.abs(this.p.ecart(q.s, o.tr.s)) > (v.hl + o.hl) * .6 && Math.abs(dir.y) < .6, neuf = !(o.vu > this.t - .8), rx = -q.fz, rz = q.fx, l = v.rb.linvel(), cote = Math.sign(q.l - o.tr.l) || 1, m = r.mot; o.vu = r.vehic = this.t;
@@ -238,7 +242,7 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
     if (neuf) {
       if (r.joueur && this.combo.pts && f > 14) this.combo.t = Math.min(this.combo.t, .6); if (r.fan <= 0 && bout && vis > .3 && dv > (gros ? FATAL.lourd : face ? FATAL.face : FATAL.dos)) { this.epave(v, 'trafic'); this.h.wreck(v); return; }
       const perte = bout ? dv * .55 : clamp(f * .04, .3, 3); F = v.va - sens * perte; o.garde = F; lat += cote * (bout ? clamp(dv * .28 * (1.3 - vis), .5, 6) : clamp(f * .06, .5, 3)); if (r.joueur) m.w += cote * (bout ? (1 - vis) * clamp(dv * .03, 0, .5) : 0); else r.sonne = Math.max(r.sonne, .25); if (r.joueur) G.shake = Math.max(G.shake, clamp(dv * .045, .12, .9)); if (r.joueur && dv > 8) { G.hitStop = Math.max(G.hitStop, .07); G.blanc = Math.max(G.blanc, .16); }
-      if (this.blesse(bout ? 2 + dv * .85 : 1.5 + f * .06, 'trafic', r, bout ? sens > 0 ? 0 : 1 : cote > 0 ? 2 : 3)) return;
+      if (this.blesse(bout ? 1.5 + dv * .75 : 1.5 + f * .07, 'trafic', r, bout ? sens > 0 ? 0 : 1 : cote > 0 ? 2 : 3)) return;
     } else F = sens > 0 ? Math.max(F, Math.min(o.garde ?? F, v.va)) : F; if (gros) lat = cote * Math.max(cote * lat, bout ? 7 : 2.5);
     v.rb.setLinvel({ x: q.fx * F + rx * lat, y: Math.min(l.y, .8), z: q.fz * F + rz * lat }, true); const a = v.rb.angvel(); v.rb.setAngvel({ x: a.x * .3, y: clamp(a.y, -2.2, 2.2), z: a.z * .3 }, true);
     if (neuf && !gros) { const a = o.rb.linvel(), av = face ? o.va * .2 : bout ? Math.max(o.va, F + 4) : o.va, k = -cote * clamp(f * .2, 3, 10); o.rb.setLinvel({ x: q.fx * av + rx * k, y: Math.max(a.y, clamp(f * .06, .4, 3)), z: q.fz * av + rz * k }, true); }
@@ -255,7 +259,7 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
   epave(v, cause) { v.cause ??= cause; }
   /** appelé quand un véhicule vient d'être détruit */
   detruit(v) {
-    const r = v.cr, G = this.h.G; if (!r || r.hs > 0) return; const par = r.touche && r.touche.t < 4 ? r.touche.par : null; r.hs = r.joueur ? 99 : 3.2;
+    const r = v.cr, G = this.h.G; if (!r || r.hs > 0) return; const par = r.touche && r.touche.t < 3 ? r.touche.par : null; r.hs = r.joueur ? 99 : 3.2;
     if (v.vel.length() > 14) { const q = v.tr; v.rb.applyImpulse({ x: 0, y: rand(1.6, 3.6) * v.m, z: 0 }, true); const s = v.speed * .09; v.rb.setAngvel({ x: rand(-1, 1) + q.fz * s, y: rand(-3, 3), z: rand(-1, 1) - q.fx * s }, true); }
     if (r.joueur) { v.arcade = false; v.penche = null; v.rb.enableCcd(true); if (this.vitrine) { r.hs = 3; return; } this.sorties++; this.tomb = 0; this.suite = 0; this.choc = .001; this.vengeance = par && !par.joueur ? par : null; this.bar = Math.max(0, this.bar - .25); this.cap = Math.max(1, this.cap - 1); this.bar = Math.min(this.bar, this.cap); G.state = 'choc'; G.t = 0; G.elan = 1; G.turbo = 0; G.hitStop = .28; G.blanc = .5; G.yaw = Math.atan2(-v.tr.fx, -v.tr.fz) + .5; G.pitch = .24; document.body.dataset.s = 'choc'; this.h.toast(par && !par.joueur ? `${par.nom} vous a sorti` : v.cause === 'mer' ? 'À la mer' : 'Accident', '', 1500); this.derive = false; this.cri = 0; if (this.combo.pts * this.combo.mult > 300) this.h.toast('Enchaînement perdu', '', 1500); this.combo = { n: 0, pts: 0, t: 0, mult: 1, nom: '' }; return; }
     if (this.vitrine) return; const J = this.moi, apres = J.v.wrecked && this.choc > 0 && v.pos.distanceTo(J.v.pos) < 14, mien = par && par.joueur || apres; if (!mien) { if (v.pos.distanceTo(J.v.pos) < 120) this.h.toast(`${r.nom} est sorti`, '', 1000); return; } this.takedown(r, apres);
