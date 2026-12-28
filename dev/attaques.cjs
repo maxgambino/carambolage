@@ -1,0 +1,14 @@
+// ce que vaut chaque attaque, dans les deux sens (joueur → rival, rival → joueur) : dégâts rendus et pris, déport de la cible, zones abîmées, coups pour sortir quelqu'un. node attaques.cjs
+require('./shot.cjs')(async p => { console.log(await p.evaluate(async () => { T.courseN(0); await T.begin(); const C = T.C, P = C.p, o = [], h = 1 / 60; for (let i = 0; i < 900 && T.G.state !== 'course'; i++) T.frame(h); for (const v of [...T.F.list]) if (!v.cr) T.F.remove(v); C.flux.update = () => { }; for (const r of C.R.slice(2)) { r.hs = 1e9; r.v.rb.setTranslation({ x: 900 + r.i * 9, y: -50, z: 900 }, true); r.v.wrecked = true; }
+  const [A, B] = C.R, K = T.key; C.choisit = r => { r.but = r.cible = r.tenu ?? r.l; r.vise = false; r.gene = r.vit || 50; }; let D = 0, m = 9; for (let s = 0; s < P.long; s += 10) { let k = 0; for (let d = 0; d < 170; d += 10) k = Math.max(k, Math.abs(P.courbe(s + d))); if (k < m) { m = k; D = s; } }
+  const pose = (r, ds, l, V) => { C.met(r, D + ds, l, V); r.fan = 0; r.tenu = l; r.vit = V; r.reserve = 0; }, go = n => { for (let i = 0; i < n; i++) { T.G.hitStop = 0; T.frame(h); } }, z = r => r.z.map(x => x.toFixed(2)).join('/');
+  for (const [nom, f] of [
+    ['coup de volant, route libre', (X, Y) => { pose(X, 0, -1, 45); pose(Y, 0, 1.9, 45); go(6); C.coup_(X, 1); go(45); }],
+    ['coup de volant, cible près du mur', (X, Y) => { const w = P.mur(D, 1); pose(X, 0, w - 5.6, 45); pose(Y, 0, w - 2.7, 45); go(6); C.coup_(X, 1); go(70); }],
+    ['arrière, 8 m/s plus vite', (X, Y) => { pose(X, -9, 2, 50); pose(Y, 0, 2, 42); go(90); }],
+    ['arrière avec turbo, 18 m/s', (X, Y) => { pose(X, -14, 2, 60); pose(Y, 0, 2, 42); go(80); }],
+    ['coin arrière, 10 m/s', (X, Y) => { pose(X, -9, .8, 52); pose(Y, 0, 2, 42); go(90); }],
+  ]) for (const [n, X, Y] of [['moi → rival', A, B], ['rival → moi', B, A]]) { for (const k in K) K[k] = 0; C.t += 9; K.up = 0; C.choc = 0; T.G.state = 'course'; const l0 = Y.l; f(X, Y); o.push(`${nom.padEnd(34)} ${n} : frappeur ${X.v.wrecked ? 'ÉPAVE' : X.etat.toFixed(0)} | cible ${Y.v.wrecked ? 'ÉPAVE' : Y.etat.toFixed(0)}, zones av/ar/g/d ${z(Y)}, déport ${(Y.l - Y.tenu).toFixed(1)} m, ${(Y.v.speed * 3.6).toFixed(0)} km/h`); }
+  // répétition : combien de coups de volant du même côté pour sortir une voiture neuve, sans mur
+  for (const [n, X, Y] of [['moi → rival', A, B], ['rival → moi', B, A]]) { C.t += 9; T.G.state = 'course'; pose(X, 0, -1, 45); pose(Y, 0, 1.9, 45); let k = 0, e = 100, t = []; while (k < 14 && !Y.v.wrecked) { const E = [Y.etat, X.etat, Y.z, X.z]; pose(X, 0, -1, 45); pose(Y, 0, 1.9, 45); Y.etat = E[0]; X.etat = E[1]; Y.z = E[2]; X.z = E[3]; go(4); C.coup_(X, 1); go(30); k++; t.push(Y.v.wrecked ? '×' : Y.etat.toFixed(0)); C.t += 1; } o.push(`répété ${n} : ${k} coups, cible ${t.join(' ')}, frappeur ${X.etat.toFixed(0)}`); }
+  return o.join('\n'); })); }, { w: 400, h: 240 });

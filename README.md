@@ -31,7 +31,11 @@ Le turbo se gagne en prenant des risques : frôler, rouler à contresens, dérap
 
 La voiture du joueur a son propre modèle de conduite (`web/js/moteur.js`), dans l'esprit des jeux de course de rue : une direction nette qui ne rebondit pas, une forte adhérence qui monte avec la vitesse, et un dérapage déclenché au frein à main, que l'on tient au gaz et au volant. Dessous, un couple moteur, une boîte à six rapports et un rupteur, qui pilotent aussi le compte-tours et le son. À haute vitesse le volant est progressif, et le braquage s'adoucit quand le nez se met trop en travers de la route. Trois caractères au choix : souple, équilibrée, vive (`TYPES`). La voiture ne prend jamais un virage toute seule. En ligne droite seulement, touches lâchées, un léger rappel remet le nez dans l'axe.
 
-Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 85 km/h environ droit dans un mur ; en biais, elle ripe et repart (`ripe`), ou quand la barre est vide. Les six voitures sont à égalité : même masse, même moteur, même adhérence, mêmes seuils et même barème de dégâts pour le joueur et les rivaux (`carrosserie`, `blesse`, `FATAL`). Un choc entre pilotes abîme les deux autant ; juste après avoir été poussé, on tape le décor ou le trafic déséquilibré, donc plus fort. Une touche au coin arrière met la voiture en travers. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
+Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 85 km/h environ droit dans un mur ; en biais, elle ripe et repart (`ripe`), ou quand la barre est vide. Les six voitures sont à égalité : même masse, même moteur, même adhérence, mêmes seuils et même barème de dégâts pour le joueur et les rivaux (`carrosserie`, `blesse`, `FATAL`). Entre pilotes, celui qui arrive avec l'élan rend trois fois ce qu'il prend (`carrosserie`), que ce soit le joueur ou un rival ; juste après avoir été poussé, on tape le décor ou le trafic déséquilibré, donc plus fort. Une touche au coin arrière met la voiture en travers.
+
+Attaques, les mêmes pour les six : le coup de volant (deux appuis rapides du côté d'un rival à portée, `coup_`), la percussion arrière, le coin arrière, et l'écrasement contre un mur (`attaques`). Un rival qui attaque se cale à la hauteur, s'écarte une demi-seconde, puis frappe ; frappé, il cherche souvent à se venger. La carrosserie a quatre zones (avant, arrière, gauche, droite) : une zone déjà enfoncée protège moins, l'avant abîmé coûte de la puissance, les côtés de l'adhérence, l'arrière du turbo, et les pièces s'ouvrent puis s'arrachent (`tole`).
+
+Le volant au clavier est un ressort amorti : il part et revient en douceur, et rien ne ramène la voiture vers une ligne idéale. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
 
 Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
 
@@ -114,6 +118,8 @@ Pour contrôler l'image et le son :
 - `node humain.cjs 60 .4 '{}' 0.22,1,2.2,1 vrai` : une course entière conduite comme une personne, avec un temps de réaction et des touches tout ou rien
 - `node egal.cjs` : le joueur percute un rival puis l'inverse, dans la même position, pour vérifier que les deux subissent la même chose
 - `node virages.cjs [type 0-2]` : combien la voiture tourne quand on garde la touche enfoncée, et la vitesse d'entrée maximale de chaque virage, gaz à fond ou pied levé
+- `node volant.cjs [type 0-2]` : fluidité du volant (rotation touche tenue, retour touche lâchée, réponse en quittant un mur)
+- `node attaques.cjs` : ce que vaut chaque attaque, dans les deux sens
 - `node muret.cjs`, `node traverse.cjs`, `node envers.cjs`, `node bouts.cjs` : la voiture ne colle pas aux murs ni aux rétrécissements, ne les traverse pas, casse quand il faut, et se remet dans le sens
 - `node regime.cjs sortie.wav` : enregistre le son du moteur sur un parcours type
 - `node derap.cjs` : un dérapage dans chaque virage
