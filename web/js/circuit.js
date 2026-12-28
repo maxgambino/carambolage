@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import RAPIER from '../lib/rapier.js';
 import { V3, Q4, M4, lit, U } from './lib.js';
+import { CIEL_GLSL } from './lumiere.js';
 import { maille, K, SOL } from './world.js';
 import { G_CAR, G_STATIC, G_DEBRIS, G_PROP, grp } from './vehicles.js';
 import { Piste } from './piste.js';
-const A = 'assets/', _m = new M4(), _v = new V3(), _s = new V3(), up = new V3(0, 1, 0);
+const A = 'assets/', _m = new M4(), _v = new V3(), _s = new V3(), up = new V3(0, 1, 0), _p = new M4(), _f = new THREE.Frustum(), _b = new THREE.Sphere();
 export async function chargeCircuit(renderer, progress) {
   const r = await fetch(A + 'circuit.bin'); if (!r.ok) throw new Error('circuit.bin : ' + r.status); const tot = +r.headers.get('content-length') || 14e6, rd = r.body.getReader(), l = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; l.push(value); n += value.length; progress(Math.min(.92, n / tot * .92)); }
   const bin = await new Response(new Blob(l).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), J = await (await fetch(A + 'circuit.json')).json(), t = await new THREE.TextureLoader().loadAsync(A + 'tex/sunhc.png'); t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; progress(1); return { bin, J, t };
@@ -20,10 +21,10 @@ export class Circuit {
     const M = [...mats, route, pave, marque, tache];
     for (const m of J.meshes) { const o = new THREE.Mesh(maille(bin, J.ib, m), M); o.castShadow = m.name.startsWith('ville'); o.receiveShadow = true; o.matrixAutoUpdate = false; o.renderOrder = m.name === 'marques' ? 0 : m.name === 'taches' ? -1 : -2; o.layers.enable(1); this.g.add(o); if (o.castShadow) this.statics.push(o); } C.bin = null;
     // la mer : deux houles croisées, reflets du ciel et du soleil
-    const eau = lit(new THREE.MeshStandardMaterial({ color: 0x0a2a30, roughness: .1, metalness: 0, envMapIntensity: 1.25 }), { key: 'eau', uniforms: { tVague: { value: T.plN } }, frag: 'uniform sampler2D tVague;', norm: `{ vec2 q = vSunW.xz; float d = length( vSunW - cameraPosition ); vec2 n = ( texture2D( tVague, q * .045 + uTime * vec2( .011, .007 ) ).xy + texture2D( tVague, q.yx * .071 - uTime * vec2( .013, .009 ) ).xy + texture2D( tVague, q * .19 + uTime * vec2( -.03, .04 ) ).xy * .7 - 1.35 ) * 1.3 / ( 1. + d * .009 ); normal = normalize( ( viewMatrix * vec4( normalize( vec3( n.x, 1., n.y ) ), 0. ) ).xyz ); }`, out: '{ float fr = pow( 1. - max( dot( normalize( vViewPosition ), normal ), 0. ), 3. ); outgoingLight = mix( outgoingLight, outgoingLight * vec3( .8, .95, 1. ), 1. - fr ); }' });
+    const eau = lit(new THREE.MeshStandardMaterial({ color: 0x0a2a30, roughness: .1, metalness: 0, envMapIntensity: 1.25 }), { key: 'eau', uniforms: { tVague: { value: T.plN }, tCiel: { value: T.ciel } }, frag: 'uniform sampler2D tVague;' + CIEL_GLSL, maps: 'vec3 rE = inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ); rE.y = abs( rE.y ) + .04; radiance = cielVers( normalize( rE ), uSunDir );', norm: `{ vec2 q = vSunW.xz; float d = length( vSunW - cameraPosition ); vec2 n = ( texture2D( tVague, q * .045 + uTime * vec2( .011, .007 ) ).xy + texture2D( tVague, q.yx * .071 - uTime * vec2( .013, .009 ) ).xy + texture2D( tVague, q * .19 + uTime * vec2( -.03, .04 ) ).xy * .7 - 1.35 ) * 1.3 / ( 1. + d * .009 ); normal = normalize( ( viewMatrix * vec4( normalize( vec3( n.x, 1., n.y ) ), 0. ) ).xyz ); }`, out: '{ float fr = pow( 1. - max( dot( normalize( vViewPosition ), normal ), 0. ), 3. ); outgoingLight = mix( outgoingLight, outgoingLight * vec3( .8, .95, 1. ), 1. - fr ); }' });
     const e = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600).rotateX(-Math.PI / 2), eau); e.position.set(0, J.mer, 0); e.receiveShadow = false; e.renderOrder = -3; e.layers.enable(1); this.g.add(e);
     // mobilier : seules les pièces proches sont envoyées à la carte graphique
-    this.by = {}; J.props.forEach(p => (this.by[p.t] ??= []).push(p)); this.inst = {}; for (const [t, l] of Object.entries(this.by)) { const n = Math.min(l.length, 110), mk = (g, m) => { const im = new THREE.InstancedMesh(g, m, n); im.castShadow = t !== 'plaque' && t !== 'avaloir'; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; this.g.add(im); return im; }; this.inst[t] = t === 'tree' ? [mk(D.props.tree_trunk, ville.pmat), mk(D.props.tree_leaves, ville.leafMat)] : [mk(D.props[t], ville.pmat)]; }
+    this.by = {}; J.props.forEach(p => (this.by[p.t] ??= []).push(p)); this.inst = {}; for (const [t, l] of Object.entries(this.by)) { const n = Math.min(l.length, 110), mk = (g, m) => { const im = new THREE.InstancedMesh(g, m, n); im.castShadow = t !== 'plaque' && t !== 'avaloir'; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.onBeforeShadow = () => { im.count = im.userData.pres; }; im.onAfterShadow = () => { im.count = im.userData.tout; }; this.g.add(im); return im; }; this.inst[t] = t === 'tree' ? [mk(D.props.tree_trunk, ville.pmat), mk(D.props.tree_leaves, ville.leafMat)] : [mk(D.props[t], ville.pmat)]; }
     this.sens(1);
   }
   sens(d) { return this.piste = d > 0 ? this.p1 ??= new Piste(this.J, 1) : this.p2 ??= new Piste(this.J, -1); }
@@ -43,13 +44,18 @@ export class Circuit {
       const b = { t, x: p.x, y: p.z ?? .15, z: -p.y, s: p.s || 1, q: new Q4().setFromAxisAngle(up, p.r), m: new M4() }; if (K[t] && !p.fixe) {
         const [m, cs] = K[t], rb = W.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(b.x, b.y + .004, b.z).setRotation(b.q).setAngularDamping(.4).setLinearDamping(.05)); for (const c of cs) { const d = c[0] === 'cyl' ? RAPIER.ColliderDesc.cylinder(c[1], c[2]).setTranslation(c[3], c[4], c[5]) : RAPIER.ColliderDesc.cuboid(c[1], c[2], c[3]).setTranslation(c[4], c[5], c[6]), k = W.createCollider(d.setMass(m / cs.length).setFriction(.6).setRestitution(.15).setCollisionGroups(grp(G_PROP, G_CAR | G_STATIC | G_PROP)), rb); this.byCol.set(k.handle, b); } rb.sleep(); b.rb = rb; }
       this.props.push(b); this.place(b);
-    } this.par = {}; for (const b of this.props) (this.par[b.t] ??= []).push(b); this.vu = null; return W;
+    } this.par = {}; for (const b of this.props) (this.par[b.t] ??= []).push(b); return W;
   }
   place(o) { o.m.compose(_v.set(o.x, o.y, o.z), o.q, _s.setScalar(o.s)); }
   hide(o) { o.hidden = true; o.rb?.setEnabled(false); }
   feux() { }
-  /** recopie sur la carte graphique le mobilier proche de la caméra */
-  montreMobilier(p, seul) { const R = 240; for (const t in this.par) { if (seul && !seul.has(t)) continue; const im = this.inst[t]; let n = 0; for (const o of this.par[t]) { if (o.hidden || n >= im[0].instanceMatrix.count) continue; const dx = o.x - p.x, dz = o.z - p.z; if (dx * dx + dz * dz > R * R) continue; for (const q of im) q.setMatrixAt(n, o.m); n++; } for (const q of im) { q.count = n; q.instanceMatrix.needsUpdate = true; } } }
-  sync(cam) { const d = new Set(); for (const o of this.props) if (o.rb && !o.hidden && !o.rb.isSleeping()) { const a = o.rb.translation(), b = o.rb.rotation(); o.x = a.x; o.y = a.y; o.z = a.z; o.q.set(b.x, b.y, b.z, b.w); this.place(o); d.add(o.t); } if (!this.vu || this.vu.distanceToSquared(cam) > 400) { this.vu = (this.vu || new V3()).copy(cam); this.montreMobilier(cam); } else if (d.size) this.montreMobilier(cam, d); }
+  /** à chaque image, n'envoie que le mobilier utile : d'abord celui qui peut porter une ombre (seul dessiné dans la carte d'ombre), puis celui que la caméra voit ; un petit objet disparaît plus tôt qu'un arbre */
+  montreMobilier(cam) {
+    _f.setFromProjectionMatrix(_p.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); const c = cam.position, s = this.sun.target.position;
+    for (const t in this.par) { const im = this.inst[t], g = im[0].geometry, r = (g.boundingSphere || (g.computeBoundingSphere(), g.boundingSphere)).radius, h = t === 'tree' ? 7 : r + 1, R = Math.min(240, 70 + r * 60), max = im[0].instanceMatrix.count, loin = []; let n = 0;
+      for (const o of this.par[t]) { if (o.hidden || n >= max) continue; const dx = o.x - s.x, dz = o.z - s.z; if (dx * dx + dz * dz < 3600) { for (const q of im) q.setMatrixAt(n, o.m); n++; continue; } const a = o.x - c.x, b = o.z - c.z; if (a * a + b * b > R * R) continue; _b.center.set(o.x, o.y + (t === 'tree' ? 4 : r * .6), o.z); _b.radius = h; if (_f.intersectsSphere(_b)) loin.push(o); }
+      const pres = n; for (const o of loin) { if (n >= max) break; for (const q of im) q.setMatrixAt(n, o.m); n++; } for (const q of im) { q.userData.tout = q.count = n; q.userData.pres = pres; q.instanceMatrix.needsUpdate = true; } }
+  }
+  sync() { for (const o of this.props) if (o.rb && !o.hidden && !o.rb.isSleeping()) { const a = o.rb.translation(), b = o.rb.rotation(); o.x = a.x; o.y = a.y; o.z = a.z; o.q.set(b.x, b.y, b.z, b.w); this.place(o); } }
   shadowAt(p) { const s = this.sun; s.target.position.set(Math.round(p.x / 2) * 2, 0, Math.round(p.z / 2) * 2); s.position.copy(s.target.position).addScaledVector(this.sunDir, 95); }
 }

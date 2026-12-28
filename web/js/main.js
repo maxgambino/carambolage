@@ -26,7 +26,7 @@ const MED = [['Bronze', 'bronze', 2], ['Argent', 'argent', 1], ['Or', 'or', 0]];
 
 const canvas = $('c'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace; renderer.info.autoReset = false;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .15, 900), Q = { pr: Math.min(devicePixelRatio || 1, 1.75), lvl: 0, t: 0, n: 0 }; if (TEST.has('pr')) Q.pr = +TEST.get('pr');
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .15, 900), Q = { pr: Math.min(devicePixelRatio || 1, 1.5), lvl: 0, t: 0, n: 0 }; if (TEST.has('pr')) Q.pr = +TEST.get('pr');
 const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: TEST.has('pr') ? 0 : 4 }), comp = new EffectComposer(renderer, rt); comp.renderTarget1.samples = 0; comp.renderTarget1.depthBuffer = false; comp.renderTarget2.depthTexture = new THREE.DepthTexture(4, 4, THREE.UnsignedIntType); comp.addPass(new RenderPass(scene, cam)); const opt = new Optique(cam); comp.addPass(opt); const vif = new Reflets(renderer, scene); const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .2, .6, 2.6); { const m = bloom.materialHighPassFilter; m.fragmentShader = m.fragmentShader.replace('vec4 texel = texture2D( tDiffuse, vUv );', 'vec4 texel = min( texture2D( tDiffuse, vUv ), vec4( 6. ) );'); m.needsUpdate = true; } comp.addPass(bloom);
 const fin = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uE: { value: .74 }, uB: { value: 0 }, uF: { value: 0 }, uT: { value: 0 }, uS: { value: 0 }, uW: { value: new THREE.Vector4() }, uA: { value: 1 }, uK: { value: 0 }, uN: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0., 1. ); }',
   fragmentShader: `uniform sampler2D tDiffuse; uniform float uE, uB, uF, uT, uS, uA, uK, uN; uniform vec4 uW; varying vec2 vUv; vec3 aces( vec3 v ) { v = mat3( .59719, .076, .0284, .35458, .90834, .13383, .04823, .01566, .83777 ) * v; vec3 a = v * ( v + .0245786 ) - .000090537, b = v * ( .983729 * v + .4329510 ) + .238081; return clamp( mat3( 1.60475, -.10208, -.00327, -.53108, 1.10813, -.07276, -.07367, -.00605, 1.07602 ) * ( a / b ), 0., 1. ); }
@@ -239,7 +239,7 @@ function regime(rdt) {
 }
 const VO = {}; function voisins() { VO.car = VO.big = null; for (const v of F.list) { if (v.wrecked || v.player || v.cr) continue; const d = v.pos.distanceTo(cam.position); if (v.m > 3000) { if (VO.big == null || d < VO.big) { VO.big = d; VO.bigV = v.vel.length(); } } else if (VO.car == null || d < VO.car) { VO.car = d; VO.carV = v.vel.length(); } } return VO; }
 /** la scène se dessine toujours dans la cible lissée (renderTarget2) ; les passes suivantes travaillent dans l'autre, plus légère */
-function rendu() { if (vif.centre) vif.image(vif.centre); comp.readBuffer = comp.renderTarget2; comp.writeBuffer = comp.renderTarget1; comp.render(); }
+function rendu() { if (W.montreMobilier) { cam.updateMatrixWorld(); W.montreMobilier(cam); } if (vif.centre) vif.image(vif.centre); comp.readBuffer = comp.renderTarget2; comp.writeBuffer = comp.renderTarget1; comp.render(); }
 let last = 0; function loop(t) { if (!TEST.has('manual')) requestAnimationFrame(loop); const rdt = clamp((t - last) / 1000, .001, .1); last = t; frame(rdt); rendu(); quality(rdt); }
 (async () => {
   try {
