@@ -7,7 +7,7 @@ import { Voiture, REG, tenue } from './moteur.js';
 import { K as MEUBLES } from './world.js';
 export const COURSES = [
   { id: 'port', genre: 'course', nom: 'Sprint du port', brief: 'Deux tours contre cinq pilotes. Même voiture, mêmes chocs, mêmes dégâts pour tous.', sens: 1, tours: 2, rivaux: 5, force: .8, dense: .85, med: [1, 2, 3] },
-  { id: 'chasse', genre: 'chasse', nom: 'La chasse', brief: 'Deux minutes. Une seule règle : sortir le plus de rivaux possible de la route.', sens: 1, temps: 120, rivaux: 5, force: .9, dense: .72, med: [5, 3, 1] },
+  { id: 'chasse', genre: 'chasse', nom: 'La chasse', brief: 'Deux minutes. Une seule règle : sortir le plus de rivaux possible de la route.', sens: 1, temps: 120, rivaux: 5, force: .9, dense: .72, med: [7, 4, 2] },
   { id: 'envers', genre: 'course', nom: 'À rebours', brief: 'Deux tours du circuit à l\'envers, trafic plus dense et pilotes plus agressifs.', sens: -1, tours: 2, rivaux: 5, force: .76, dense: .95, med: [1, 2, 3], apres: 'port' },
 ];
 const PILOTES = [['Kessler', 0x1558c0], ['Ibarra', 0xe0a800], ['Novak', 0x14823c], ['Sorel', 0xd8dade], ['Okoye', 0x6a1fa0], ['Lindqvist', 0xe0560a]];
@@ -101,9 +101,9 @@ export class Course {
   }
   /** la voiture du joueur : tout passe par le moteur de conduite (moteur.js). Ni guidage ni suivi de la route : le volant tourne les roues, les pneus font le reste */
   pilote(r, dt) {
-    const v = r.v, { key, G, snd } = this.h, p = this.p, q = v.tr, rb = v.rb, l = rb.linvel(), av = rb.angvel(), h = Math.hypot(v.fx, v.fz) || 1, fx = v.fx / h, fz = v.fz / h, x = (key.rt ? 1 : 0) - (key.lf ? 1 : 0), m = r.mot; v.arcade = true;
+    const v = r.v, { key, G, snd } = this.h, p = this.p, q = v.tr, rb = v.rb, l = rb.linvel(), av = rb.angvel(), h = Math.hypot(v.fx, v.fz) || 1, fx = v.fx / h, fz = v.fz / h, x = this.h.sens(), m = r.mot; v.arcade = true;
     // la physique a pu pousser la voiture (choc, mur) : le modèle repart de sa vitesse réelle
-    m.V = l.x * fx + l.z * fz; m.S = -l.x * fz + l.z * fx; if (r.wp !== undefined && Math.abs(-av.y - r.wp) > .04) m.w += -av.y - r.wp;
+    m.V = l.x * fx + l.z * fz; m.S = -l.x * fz + l.z * fx; if (r.wp !== undefined) { const d = -av.y - r.wp, lim = r.desaxe > 0 && r.sonne > 0 ? 2.2 : 0; if (lim && Math.abs(d) > .04) m.w += clamp(d, -lim, lim); }   // un frôlement ne tourne pas le volant à la place du joueur : seul un vrai coup fait pivoter la voiture
     const b = p.bord(q.s, q.l), marche = b === 'mur' || b === 'pont' ? 0 : clamp((Math.abs(q.l) - 10.9) / .25, 0, 1), haut = v.pos.y - q.y - .02 - marche * .15, sol = haut < .45, frein = !!key.dn, main = !!(key.sh || key.e), turbo = key.sp && this.bar > .001 && !frein && m.V > -1;
     if (turbo) this.bar = Math.max(0, this.bar - dt * .22 * (1 + .6 * r.z[1])); else if (this.bar <= .001) key.sp = 0; G.turbo = lerp(G.turbo, turbo ? 1 : 0, 1 - Math.exp(-dt * 7)); const gaz = (key.up || turbo) && !frein, avant = r.gaz; r.gaz = gaz;
     const e = Math.atan2(-fx * q.fz + fz * q.fx, fx * q.fx + fz * q.fz), pente = (p.at(q.s + 3, q.l, _b).y - p.at(q.s - 3, q.l, _b).y) / 6 * Math.cos(e);
@@ -112,7 +112,7 @@ export class Course {
       if (r.ripe > 0) { r.ripe -= dt; if (x * r.mc < 0) { r.ripe = 0; if (m.vol * r.mc > 0) m.vol = m.vv = 0; } else { const sn = Math.sin(e); m.w = lerp(m.w, clamp(-sn * 9, -4, 4), .4); } }   // on braque pour s'écarter du mur : la main est rendue tout de suite
       const w0 = m.V * .12, w1 = m.V * .32, kr = (p.courbe(q.s + w0) + p.courbe(q.s + w1)) / 2, cote = Math.sign(m.vol) || x; let tourne = 0, fort = 0; for (let t = .1; t < .85; t += .2) { tourne += p.courbe(q.s + m.V * t) * m.V * .2 * cote; fort = Math.max(fort, tourne); } const ev = e - cote * fort;   // ev : le nez, au-delà de ce que la route va demander dans les huit dixièmes qui viennent
       const aide = r.ripe > 0 ? clamp(-Math.sin(e) * 9, -4, 4) : !x && !m.drift && m.V > 14 ? -clamp(e, -.12, .12) * REG.rappel * clamp((m.libre - .15) * 2.5, 0, 1) * clamp(1 - Math.abs(kr) * 400, 0, 1) * clamp((.5 - Math.abs(e)) * 5, 0, 1) : 0;
-      m.avance(dt, { x, gaz, frein, main, turbo, aide, k: kr, e: ev, mou: r.sonne > 0 }, 1 - marche * .2 - .08 * Math.max(r.z[2], r.z[3]), this.forme(r)); m.V -= 9.81 * pente * dt + marche * clamp(m.V, -1, 1) * 2.5 * dt; const t = m.tourne, c = Math.cos(t), s = Math.sin(t), gx = fx * c - fz * s, gz = fz * c + fx * s, [ax, az] = this.redresse(v, dt, av, -pente * fx, -pente * fz);
+      m.avance(dt, { x, gaz, frein, main, turbo, aide, k: kr, e: ev, mou: r.sonne > 0 && r.desaxe > 0 }, 1 - marche * .2 - .08 * Math.max(r.z[2], r.z[3]), this.forme(r)); m.V -= 9.81 * pente * dt + marche * clamp(m.V, -1, 1) * 2.5 * dt; const t = m.tourne, c = Math.cos(t), s = Math.sin(t), gx = fx * c - fz * s, gz = fz * c + fx * s, [ax, az] = this.redresse(v, dt, av, -pente * fx, -pente * fz);
       rb.setLinvel({ x: gx * m.V - gz * m.S, y: pente * m.V + clamp(-haut * 14, -5, 5) + 9.81 * dt, z: gz * m.V + gx * m.S }, true); r.wp = t / dt; rb.setAngvel({ x: ax, y: -r.wp, z: az }, true);
     } else { m.n = lerp(m.n, gaz ? 7600 : 2500, 1 - Math.exp(-dt * 5)); r.wp = undefined; }
     if (marche !== this.trot && (marche > .5) !== (this.trot > .5) && Math.abs(m.V) > 8) { G.shake = Math.max(G.shake, .2); snd.play('choc' + (Math.random() * 4 | 0), .3, .7, 0, .1); m.V *= .985; } this.trot = marche;
@@ -210,7 +210,7 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
   /** coup de volant : la voiture se jette d'un pas sur le côté. S'il ne touche personne, on s'est déporté pour rien, parfois dans un mur */
   coup_(r, c) { r.assaut = { c, t: .36 }; r.recup = 1.5; r.prepa = 0; const d = r.v.pos.distanceTo(this.h.cam.position); if (d < 60) this.h.snd.passe(r.joueur ? .7 : .4, c * .6); }
   /** deux appuis rapides du même côté, à la hauteur d'un rival */
-  tape(c) { const t = this.t, k = this.tap; this.tap = { c, t }; if (this.auto || !k || k.c !== c || t - k.t > .34) return; if (this.portee(this.moi, c)) { this.coup_(this.moi, c); this.tap = null; } }
+  tape(c) { const t = this.t, k = this.tap; this.tap = { c, t }; if (this.auto || !k || k.c !== c || t - k.t > .26) return; if (this.portee(this.moi, c)) { this.coup_(this.moi, c); this.tap = null; } }
   attaques(r, dt) {
     r.recup -= dt; const v = r.v, q = v.tr, A = r.assaut, rx = -q.fz, rz = q.fx;
     if (A) { if (r.touche && r.touche.t < .05 && r.fini_ > this.t - .1 || (A.t -= dt) <= 0) r.assaut = null; else { const l = v.rb.linvel(), f = l.x * q.fx + l.z * q.fz; v.rb.setLinvel({ x: q.fx * f + rx * A.c * ELAN, y: l.y, z: q.fz * f + rz * A.c * ELAN }, true); } }
@@ -236,7 +236,7 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
     let F = l.x * q.fx + l.z * q.fz, lat = l.x * rx + l.z * rz; const dv = bout ? f * o.m / (o.m + v.m) * (.35 + .65 * vis) : 0, sens = Math.sign(v.va - o.va) || 1;
     if (neuf) {
       if (r.joueur && this.combo.pts && f > 14) this.combo.t = Math.min(this.combo.t, .6); if (r.fan <= 0 && bout && vis > .3 && dv > (gros ? FATAL.lourd : face ? FATAL.face : FATAL.dos)) { this.epave(v, 'trafic'); this.h.wreck(v); return; }
-      const perte = bout ? dv * .55 : clamp(f * .04, .3, 3); F = v.va - sens * perte; o.garde = F; lat += cote * (bout ? clamp(dv * .28 * (1.3 - vis), .5, 6) : clamp(f * .06, .5, 3)); if (r.joueur) m.w += cote * (bout ? (1 - vis) * clamp(dv * .03, 0, .6) : clamp(f * .005, 0, .15)); else r.sonne = Math.max(r.sonne, .25); if (r.joueur) G.shake = Math.max(G.shake, clamp(dv * .045, .12, .9)); if (r.joueur && dv > 8) { G.hitStop = Math.max(G.hitStop, .07); G.blanc = Math.max(G.blanc, .16); }
+      const perte = bout ? dv * .55 : clamp(f * .04, .3, 3); F = v.va - sens * perte; o.garde = F; lat += cote * (bout ? clamp(dv * .28 * (1.3 - vis), .5, 6) : clamp(f * .06, .5, 3)); if (r.joueur) m.w += cote * (bout ? (1 - vis) * clamp(dv * .03, 0, .5) : 0); else r.sonne = Math.max(r.sonne, .25); if (r.joueur) G.shake = Math.max(G.shake, clamp(dv * .045, .12, .9)); if (r.joueur && dv > 8) { G.hitStop = Math.max(G.hitStop, .07); G.blanc = Math.max(G.blanc, .16); }
       if (this.blesse(bout ? 2 + dv * .85 : 1.5 + f * .06, 'trafic', r, bout ? sens > 0 ? 0 : 1 : cote > 0 ? 2 : 3)) return;
     } else F = sens > 0 ? Math.max(F, Math.min(o.garde ?? F, v.va)) : F; if (gros) lat = cote * Math.max(cote * lat, bout ? 7 : 2.5);
     v.rb.setLinvel({ x: q.fx * F + rx * lat, y: Math.min(l.y, .8), z: q.fz * F + rz * lat }, true); const a = v.rb.angvel(); v.rb.setAngvel({ x: a.x * .3, y: clamp(a.y, -2.2, 2.2), z: a.z * .3 }, true);

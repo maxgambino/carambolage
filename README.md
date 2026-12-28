@@ -35,7 +35,7 @@ Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selo
 
 Attaques, les mêmes pour les six : le coup de volant (deux appuis rapides du côté d'un rival à portée, `coup_`), la percussion arrière, le coin arrière, et l'écrasement contre un mur (`attaques`). Un rival qui attaque se cale à la hauteur, s'écarte une demi-seconde, puis frappe ; frappé, il cherche souvent à se venger. La carrosserie a quatre zones (avant, arrière, gauche, droite) : une zone déjà enfoncée protège moins, l'avant abîmé coûte de la puissance, les côtés de l'adhérence, l'arrière du turbo, et les pièces s'ouvrent puis s'arrachent (`tole`).
 
-Le volant au clavier est un ressort amorti : il part et revient en douceur, et rien ne ramène la voiture vers une ligne idéale. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
+Le volant au clavier est un ressort amorti : il part et revient en douceur, et rien ne ramène la voiture vers une ligne idéale. Si gauche et droite sont tenues ensemble, la dernière enfoncée gagne (`sens`), et un frôlement ne tourne jamais le volant à la place du joueur. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
 
 Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
 
@@ -119,6 +119,7 @@ Pour contrôler l'image et le son :
 - `node egal.cjs` : le joueur percute un rival puis l'inverse, dans la même position, pour vérifier que les deux subissent la même chose
 - `node virages.cjs [type 0-2]` : combien la voiture tourne quand on garde la touche enfoncée, et la vitesse d'entrée maximale de chaque virage, gaz à fond ou pied levé
 - `node volant.cjs [type 0-2]` : fluidité du volant (rotation touche tenue, retour touche lâchée, réponse en quittant un mur)
+- `node clavier.cjs` : vraies touches du navigateur, avec chevauchement gauche et droite
 - `node attaques.cjs` : ce que vaut chaque attaque, dans les deux sens
 - `node muret.cjs`, `node traverse.cjs`, `node envers.cjs`, `node bouts.cjs` : la voiture ne colle pas aux murs ni aux rétrécissements, ne les traverse pas, casse quand il faut, et se remet dans le sens
 - `node regime.cjs sortie.wav` : enregistre le son du moteur sur un parcours type

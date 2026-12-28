@@ -12,9 +12,9 @@ export const tenue = V => 22 + 19 * clamp((V - 12) / 42, 0, 1);
 /** réglages de la direction au clavier. vif : souplesse du volant quand on braque, à haute vitesse ; retour : quand on lâche. Le volant est un ressort amorti : il part et revient en douceur, sans palier ni butée ;
  *  gain : part de l'adhérence demandée volant à fond ; route : part du virage que la voiture prend d'elle-même ; travers : angle (rad) face à la route au-delà duquel le braquage s'adoucit, sur la longueur doux : seulement quand on part vraiment en travers ;
  *  rappel : très léger retour du nez, touches lâchées depuis un moment */
-export const REG = { vif: 17, retour: 24, gain: .82, route: .45, travers: .4, doux: .6, rappel: .8 };
+export const REG = { vif: 21, retour: 26, gain: .95, route: .35, travers: .7, doux: .6, rappel: 0 };
 /** trois caractères au choix du joueur, au menu ou en pleine course */
-export const TYPES = [['Souple', { vif: 14, retour: 24, gain: .72, route: .55, travers: .32, doux: .6, rappel: 1.2 }], ['Équilibrée', { ...REG }], ['Vive', { vif: 20, retour: 24, gain: 1, route: .22, travers: .55, doux: .6, rappel: .4 }]];
+export const TYPES = [['Souple', { vif: 18, retour: 26, gain: .86, route: .45, travers: .65, doux: .6, rappel: 0 }], ['Équilibrée', { ...REG }], ['Vive', { vif: 26, retour: 30, gain: 1.1, route: .2, travers: .8, doux: .6, rappel: 0 }]];
 export const regle = i => Object.assign(REG, TYPES[i][1]);
 export class Voiture {
   constructor(V = 0) { this.V = V; this.S = 0; this.w = 0; this.d = 0; this.vol = 0; this.vv = 0; this.libre = 0; this.gaz = 0; this.fre = 0; this.ax = 0; this.ay = 0; this.n = RALENTI; this.pat = 0; this.g = 0; while (this.g < 5 && V > VMAX[this.g] * .82) this.g++; this.passe = 0; this.sens = 0; this.tourne = 0; this.glisse = 0; this.gliA = 0; this.evt = null; this.rup = 0; this.drift = 0; }
@@ -54,8 +54,8 @@ export class Voiture {
       } else {
         // adhérence : le lacet demandé arrive sans dépasser, et la trajectoire suit le nez
         const max = prise * (c.frein ? 1.06 : 1), sv = Math.sign(vol), plus = Math.max(0, (c.e || 0) * sv), tr0 = clamp((plus - REG.travers) / REG.doux, 0, 1), dose = 1 - rap * .7 * tr0 * tr0 * (3 - 2 * tr0), kv = (c.k || 0) * v, dedans = vol * Math.sign(kv), pli = rap * kv * (dedans < 0 ? REG.route * (1 + dedans) : REG.route + .35 * dedans);
-        const w = clamp(vol * (.75 + .25 * Math.abs(vol)) * Math.min(v / RAYON, max * lerp(1, REG.gain, rap)) * dose + pli, -max, max) + (c.aide || 0); this.w = lerp(this.w, w, 1 - Math.exp(-h * 17));
-        om = clamp(b * (c.mou ? 2 : 9), -prise * 1.15, prise * 1.15); b += (this.w - om) * h; v += (Fx / M * Math.cos(b) - Math.abs(this.w * v) * .055 - Math.max(0, Math.abs(b) - .1) * 14 - clamp((dedans - .7) / .3, 0, 1) * clamp((Math.abs(kv) / max - .8) * 40, 0, 11)) * h;
+        const w = clamp(vol * (.75 + .25 * Math.abs(vol)) * Math.min(v / RAYON, max * lerp(1, REG.gain, rap)) * dose + pli, -max, max) + (c.aide || 0); this.w = lerp(this.w, w, 1 - Math.exp(-h * 24));
+        om = clamp(b * (c.mou ? 4 : 13), -prise * 1.15, prise * 1.15); b += (this.w - om) * h; v += (Fx / M * Math.cos(b) - Math.abs(this.w * v) * .055 - Math.max(0, Math.abs(b) - .1) * 14 - clamp((dedans - .7) / .3, 0, 1) * clamp((Math.abs(kv) / max - .8) * 40, 0, 11)) * h;
       }
       this.V = v * Math.cos(b); this.S = -v * Math.sin(b); this.ay = lerp(this.ay, om * v, 1 - Math.exp(-h * 18));
       this.d = this.drift ? clamp(vol * .2 - b * .8, -.5, .5) : vol * clamp(.5 - v * .0065, .1, .5);
