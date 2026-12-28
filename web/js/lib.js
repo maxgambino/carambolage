@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-export const U = { tSunH: { value: null }, tTole: { value: null }, uSunH: { value: new THREE.Vector4(300, -40, 32, 0) }, uSunDir: { value: new V3(0, 1, 0) }, uTime: { value: 0 }, tVif: { value: null }, uVif: { value: 0 } };
+export const U = { tSunH: { value: null }, tTole: { value: null }, uSunH: { value: new THREE.Vector4(300, -40, 32, 0) }, uSunDir: { value: new V3(0, 1, 0) }, uTime: { value: 0 }, uNuage: { value: 0 }, tVif: { value: null }, uVif: { value: 0 } };
 export const FOG = { color: new THREE.Color(.50, .53, .58), sun: new THREE.Color(1.35, .86, .47), density: .0021 };
 
 // --- le soleil direct est masqué par la carte de hauteur d'ombre calculée dans Blender, partout et à toute distance
@@ -22,14 +22,17 @@ vSunW = ( modelMatrix * wp ).xyz; vSunN = normalize( mat3( modelMatrix ) * wn );
 #endif`;
 C.lights_pars_begin += `
 #ifdef STANDARD
-uniform sampler2D tSunH; uniform vec4 uSunH;
+uniform sampler2D tSunH; uniform vec4 uSunH; uniform float uNuage;
+float nu_( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); vec4 h = fract( sin( mod( vec4( dot( i, vec2( 127.1, 311.7 ) ), dot( i + vec2( 1., 0. ), vec2( 127.1, 311.7 ) ), dot( i + vec2( 0., 1. ), vec2( 127.1, 311.7 ) ), dot( i + 1., vec2( 127.1, 311.7 ) ) ), 6.2831853 ) ) * 4375.5453 ); return mix( mix( h.x, h.y, f.x ), mix( h.z, h.w, f.x ), f.y ); }
+/** ombre des nuages, qui glisse sur la ville avec le vent */
+float nuage( vec3 w ) { vec2 q = ( w.xz + w.y * .9 ) / 78. + uNuage * vec2( .045, .02 ); return mix( .3, 1., smoothstep( .3, .5, nu_( q ) * .7 + nu_( q * 2.7 + 7. ) * .3 ) ); }
 float sunVis( vec3 w ) { w += normalize( vSunN ) * .55; vec2 uv = vec2( w.x + uSunH.x, - w.z - uSunH.y + uSunH.x ) / ( 2. * uSunH.x ); float h = texture2D( tSunH, uv ).r * uSunH.z; return smoothstep( -.4, -.06, w.y - max( vSunN.y, 0. ) * .55 - h ); }
 /** ouverture sur le ciel : 1 dehors, 0 au fond du tunnel */
 float ciel( vec3 w ) { return uSunH.w < .5 ? 1. : texture2D( tSunH, vec2( w.x + uSunH.x, - w.z - uSunH.y + uSunH.x ) / ( 2. * uSunH.x ) ).g; }
 #endif`;
 C.lights_fragment_begin = C.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 #ifdef STANDARD
-directLight.color *= sunVis( vSunW );
+directLight.color *= sunVis( vSunW ) * nuage( vSunW );
 #endif`);
 export const FOG_GLSL = `vec3 applyFog( vec3 c, vec3 w, vec3 sd ) { vec3 d = w - cameraPosition; float l = length( d ); d /= max( l, 1e-3 ); float f = 1. - exp( - l * ${FOG.density.toFixed(5)} ); vec3 fc = mix( vec3( ${FOG.color.toArray().map(v => v.toFixed(3))} ), vec3( ${FOG.sun.toArray().map(v => v.toFixed(3))} ), pow( max( dot( d, sd ), 0. ), 5. ) * .85 ); return mix( c, fc, f ); }`;
 const lightMapsBaked = C.lights_fragment_maps.replace(/iblIrradiance \+= getIBLIrradiance\( geometryNormal \);/, 'iblIrradiance += vec3( 0. );');

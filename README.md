@@ -73,6 +73,7 @@ Les quatre épreuves (Le grand saut, Contresens, Le boulevard, Poids lourd) sont
   - `js/traffic.js` : les conducteurs (distances, réflexes, freinage, embardées)
   - `js/director.js` : la caméra qui anticipe et filme les chocs du trafic
   - `js/vehicles.js` : suspension, tôle qui se plie, pièces détachables
+  - `js/eclairage.js` : phares, feux arrière et lampadaires
   - `js/lumiere.js` : ciel, reflets, rayons et ombres de contact
   - `js/world.js`, `js/fx.js`, `js/audio.js`, `js/lib.js` : ville, effets, sons, matériaux
   - `assets/son/` : les bruitages, avec l'origine de chacun dans `CREDITS.md`
@@ -154,7 +155,9 @@ Three.js (licence MIT) et Rapier (licence Apache 2.0). Les textes sont dans `web
 
 - le ciel (`coupole`) : de vrais nuages en volume, éclairés par le soleil de la scène et rendus par Cycles (`blender/ciel.py`, puis `ciel_encode.py` qui les range dans une image légère)
 - les reflets des carrosseries (`Reflets`) : la rue autour du joueur est filmée sur un cube, une face par image
-- la passe `Optique`, à demi-définition : reflets de la rue sur la chaussée, ombre au contact des objets, rayons du soleil, puis recomposition guidée par la profondeur
+- la passe `Optique`, à demi-définition : reflets de la rue sur la chaussée, ombre dans les creux, lumière qui rebondit d'une surface à l'autre, ombre fine vers le soleil, phares et lampadaires, rayons du soleil, puis recomposition guidée par la profondeur
+
+`web/js/eclairage.js` dessine les halos des lampes et donne à `Optique` les sources les plus utiles. L'ombre des nuages glisse sur la ville (`nuage` dans `lib.js`). Le grain de pellicule, le contraste et les teintes sont dans la dernière passe, `fin`, de `main.js`.
 
 La chaussée a des plaques d'eau et un bitume lustré (`SOL` dans `world.js`) ; elle écrit son pouvoir réfléchissant dans l'alpha de l'image. À chaque image, seul le mobilier visible ou capable de porter une ombre proche est envoyé à la carte graphique (`montreMobilier`). Quand la carte graphique ne suit pas, `quality` dans `main.js` allège par paliers : finesse, reflets des carrosseries, lissage, reflets de la chaussée, puis toute la passe.
 
