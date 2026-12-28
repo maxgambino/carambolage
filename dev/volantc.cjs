@@ -1,0 +1,5 @@
+// volant du mode Carambolage, avec de vraies touches : on braque, on lâche, on regarde si la voiture garde le cap donné. node volantc.cjs [épreuve 0-3]
+require('./shot.cjs')(async p => { const n = +(process.argv[2] || 0); await p.evaluate(async n => { T.niveau(n); T.begin(); for (let i = 0; i < 400 && T.G.state !== 'run'; i++) T.frame(1 / 60); for (let i = 0; i < 40; i++) T.frame(1 / 60); }, n);
+  const w = async (k, l) => console.log(l.padEnd(26), await p.evaluate(k => { const P = T.P, N = T.L, o = []; for (let i = 0; i < k; i++) { T.frame(1 / 60); if (i % 6 === 5) o.push((Math.asin(P.fx * N.r.x + P.fz * N.r.z) * 57.3).toFixed(1) + '°'); } return o.join(' ') + ' | ' + T.G.state + ' ' + (P.speed * 3.6).toFixed(0) + ' km/h, écart ' + (P.pos.x * N.r.x + P.pos.z * N.r.z).toFixed(1) + ' m'; }, k));
+  await w(12, 'rien'); await p.keyboard.down('ArrowRight'); await w(30, 'droite tenue 0,5 s'); await p.keyboard.up('ArrowRight'); await w(48, 'lâché 0,8 s'); await p.keyboard.down('ArrowLeft'); await w(30, 'gauche tenue 0,5 s'); await p.keyboard.up('ArrowLeft'); await w(36, 'lâché 0,6 s');
+}, { w: 400, h: 240 });

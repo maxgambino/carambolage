@@ -64,6 +64,7 @@ export class Course {
   /** contre un mur, la voiture ripe : elle garde son élan le long du mur, s'en écarte un peu et son nez revient dans l'axe */
   ripe(v, c, f, n) {
     const q = v.tr, rx = -q.fz, rz = q.fx, y = v.rb.linvel().y, a = v.rb.angvel(), sens = v.fx * q.fx + v.fz * q.fz < 0 ? -1 : 1, sin = (v.fx * rx + v.fz * rz) * sens; v.rb.setLinvel({ x: q.fx * f - rx * n * c, y, z: q.fz * f - rz * n * c }, true);
+    if (v.cr.joueur && v.cr.mot && !this.auto && this.h.sens() * c < 0 && sin * c < .05) { v.cr.ripe = 0; v.cr.mc = c; v.cr.wp = undefined; return; }   // on braque pour s'écarter : l'arrière peut retoucher le mur, il pousse la voiture mais ne reprend pas le volant
     const w = clamp(sin * c > -.05 ? (sin + c * .05) * 8 * sens : 0, -4, 4); v.rb.setAngvel({ x: a.x, y: w - this.p.courbe(q.s) * f, z: a.z }, true); const m = v.cr.mot; if (m && v.cr.joueur) { m.w = -w; m.drift = 0; v.cr.wp = undefined; v.cr.ripe = .22; v.cr.mc = c; } else v.cr.sonne = Math.max(v.cr.sonne, .3);
   }
   /** au pas suivant, une fois connus les chocs entre voitures (percute les compte déjà), le décor présente la note */
