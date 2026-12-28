@@ -39,7 +39,6 @@ for i,(f,a,b) in enumerate([('2-54086-A',1.04,1.95),('2-125520-A',1.08,3.2),('4-
 # boucles
 D['sirene']=boucle('sirene',lire('2-70936-A',0,5,lo=200),f=.5,k=64); D['feu']=boucle('feu',mix(4.9,(0,lire('5-186924-A',0,4.9)),(0,lire('4-181563-A',0,4.9,g=.6))),k=72)
 D['diesel']=boucle('diesel',lire('3-128160-A',.2,4.9),k=72); D['ralenti']=boucle('ralenti',lire('3-154758-A',.2,4.9),k=72); D['renault']=boucle('renault',lire('3-141240-A',3.9,5),f=.3,k=72)
-for i in (0,3): x=lire(f'racing-car~loop_{i}',fi=.0001,fo=.0002); D[f'course{i}']=len(x)/SR; q=int(.12*SR); x=np.tile(x,3); m=D[f'course{i}']; ecrire(f'course{i}',x[int(m*SR)-q:int(2*m*SR)+q],fo=0,sat=.6,k=96)
 ecrire('demarrage',lire('car-engine~generic_car_startengine',g=1),k=72,fo=.2); print('durées',{k:round(v,4) for k,v in D.items()})
 D['rue']=boucle('rue',lire('gatve',0,14,lo=60),f=2.,k=64); print('rue',D['rue'])
 # version 4 : tôle qui racle, se plie et retombe (sources « v4 » : 68 Workshop Sounds et 31 pings, bart, CC0)

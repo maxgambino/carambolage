@@ -18,15 +18,19 @@ Puis ouvrir http://localhost:8000.
 
 | Touche | Action |
 |---|---|
-| ← → | Diriger (la voiture accélère seule) |
+| ↑ | Accélérer |
+| ↓ | Freiner, puis marche arrière |
+| ← → | Tourner le volant |
+| Maj ou E | Frein à main, pour déraper |
 | Espace | Turbo, ralenti pendant un accident |
-| ↓ | Frein, et dérapage si l'on braque en même temps |
 | E | Repartir tout de suite après un accident |
 | R | Recommencer |
 
 Le turbo se gagne en prenant des risques : frôler, rouler à contresens, déraper, rester dans l'aspiration. Pousser un rival dans un mur, dans le trafic ou à la mer compte comme un takedown : le turbo se remplit et la réserve s'agrandit. Même accidenté, on peut diriger sa carcasse vers un rival.
 
-La conduite de la voiture du joueur est un modèle arcade direct (`pilote` dans `web/js/course.js`) : ↑ accélère, ↓ freine ou fait déraper en tournant, ← → tournent le cap, Espace ou Maj pour le turbo. Elle bouscule le trafic sans être déviée ; un accident demande un poids lourd de plein fouet, ou deux gros chocs de face coup sur coup (`percute`). La tôle marque jusqu'à un plafond (`usure`). `dev/conduite.cjs` mesure les réactions au clavier.
+La voiture du joueur a un vrai modèle de conduite (`web/js/moteur.js`) : adhérence avant et arrière, transfert de masse, appui aérodynamique, couple moteur, boîte à six rapports, rupteur, frein à main. Rien ne la guide : sans freiner avant un virage, elle part dans le mur. Le même régime moteur pilote le compte-tours et le son.
+
+Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 70 km/h environ contre un mur, ou quand la barre est vide. Un takedown en répare une partie. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
 
 Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
 
@@ -59,6 +63,7 @@ Les quatre épreuves (Le grand saut, Contresens, Le boulevard, Poids lourd) sont
   - `js/main.js` : boucle de jeu, règles, chocs, interface
   - `js/niveaux.js`, `js/bonus.js`, `js/bilan.js` : épreuves et médailles, bonus à attraper, décompte des dégâts
   - `js/course.js` : pilotes rivaux, percussions, takedowns, turbo, caméra et règles des courses
+  - `js/moteur.js` : le moteur de conduite de la voiture du joueur
   - `js/circuit.js`, `js/piste.js`, `js/flux.js` : décor et physique du circuit, repère de la piste, circulation
   - `js/traffic.js` : les conducteurs (distances, réflexes, freinage, embardées)
   - `js/director.js` : la caméra qui anticipe et filme les chocs du trafic
@@ -103,6 +108,10 @@ Pour contrôler l'image et le son :
 - `node t4.cjs 390 844 q 1` : tous les écrans dans une taille donnée, avec les débordements
 - `node course.cjs <épreuve> <préfixe> <secondes> [instants] [style]` : une course jouée par un robot, avec takedowns et sorties
 - `node rivaux.cjs <épreuve> <secondes> <graine>` : les pilotes automatiques seuls, avec la cause de chaque sortie (`trace.cjs` donne les deux secondes qui précèdent)
+- `node moteur.mjs` : le moteur de conduite seul (accélération, freinage, adhérence, dérapage), sans navigateur
+- `node conduite.cjs` : les mêmes réactions en jeu, au clavier
+- `node muret.cjs`, `node traverse.cjs`, `node envers.cjs` : la voiture ne colle pas aux murs, ne les traverse pas, casse quand il faut, et se remet dans le sens
+- `node regime.cjs sortie.wav` : enregistre le son du moteur sur un parcours type
 - `node derap.cjs` : un dérapage dans chaque virage
 - `node lieux.cjs`, `node ecrans.cjs` : le circuit et les écrans des courses en images
 - `node direct.cjs` : clics et clavier réels, passage d'un mode à l'autre
@@ -118,7 +127,7 @@ Pour contrôler l'image et le son :
 - `node poids.cjs` : nombre de triangles affichés
 - `node son.cjs` : lecture et niveau de chaque bruitage
 
-`sons.py` mixe les bruitages à partir des enregistrements d'origine.
+`sons.py` mixe les bruitages à partir des enregistrements d'origine, `moteur_son.py` fabrique ceux du moteur et de la boîte.
 
 ## Bibliothèques incluses
 
