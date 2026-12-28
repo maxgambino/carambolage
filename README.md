@@ -31,11 +31,11 @@ Le turbo se gagne en prenant des risques : frôler, rouler à contresens, dérap
 
 La voiture du joueur a son propre modèle de conduite (`web/js/moteur.js`), dans l'esprit des jeux de course de rue : une direction nette qui ne rebondit pas, une forte adhérence qui monte avec la vitesse, et un dérapage déclenché au frein à main, que l'on tient au gaz et au volant. Dessous, un couple moteur, une boîte à six rapports et un rupteur, qui pilotent aussi le compte-tours et le son. À haute vitesse le volant est progressif, et le braquage s'adoucit quand le nez se met trop en travers de la route. Trois caractères au choix : souple, équilibrée, vive (`TYPES`). La voiture ne prend jamais un virage toute seule. En ligne droite seulement, touches lâchées, un léger rappel remet le nez dans l'axe.
 
-Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 85 km/h environ droit dans un mur ; en biais, elle ripe et repart (`ripe`), ou quand la barre est vide. Les six voitures sont à égalité : même masse, même moteur, même adhérence, mêmes seuils et même barème de dégâts pour le joueur et les rivaux (`carrosserie`, `blesse`, `FATAL`). Entre pilotes, celui qui arrive avec l'élan rend trois fois ce qu'il prend (`carrosserie`), que ce soit le joueur ou un rival ; juste après avoir été poussé, on tape le décor ou le trafic déséquilibré, donc plus fort. Une touche au coin arrière met la voiture en travers.
+Elle a une barre d'état. Frotter, percuter ou faucher du mobilier l'abîme selon la vitesse perdue (`apres`, `percute`, `mobilier`), et elle casse sur un choc de plus de 85 km/h environ droit dans un mur ; en biais, elle ripe et repart (`ripe`), ou quand la barre est vide. Les six voitures sont à égalité : même masse, même moteur, même adhérence, mêmes seuils et même barème de dégâts pour le joueur et les rivaux (`carrosserie`, `blesse`, `FATAL`). Contre le décor, les dégâts suivent l'énergie du choc (`dur_`) et le mobilier scellé (lampadaires, feux, bornes) pèse trois fois son poids. Entre pilotes, celui qui arrive avec l'élan rend bien plus qu'il ne prend (`carrosserie`), que ce soit le joueur ou un rival : à l'arrière, c'est la vitesse d'arrivée réelle qui compte et la cible prend presque tout ; flanc contre flanc, la tôle se lime tant que ça frotte. Un même accrochage ne compte qu'une fois, et il faut huit ou neuf bons coups pour sortir une voiture neuve. Juste après avoir été poussé, on tape le décor ou le trafic déséquilibré, donc plus fort. Une touche au coin arrière met la voiture en travers.
 
 Attaques, les mêmes pour les six : le coup de volant (deux appuis rapides du côté d'un rival à portée, `coup_`), la percussion arrière, le coin arrière, et l'écrasement contre un mur (`attaques`). Un rival qui attaque se cale à la hauteur, s'écarte une demi-seconde, puis frappe ; frappé, il cherche souvent à se venger. La carrosserie a quatre zones (avant, arrière, gauche, droite) : une zone déjà enfoncée protège moins, l'avant abîmé coûte de la puissance, les côtés de l'adhérence, l'arrière du turbo, et les pièces s'ouvrent puis s'arrachent (`tole`).
 
-Le volant au clavier est un ressort amorti : il part et revient en douceur, et rien ne ramène la voiture vers une ligne idéale. Si gauche et droite sont tenues ensemble, la dernière enfoncée gagne (`sens`), et un frôlement ne tourne jamais le volant à la place du joueur. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
+Le volant au clavier est un ressort amorti : il part et revient en douceur, et rien ne ramène la voiture vers une ligne idéale. Si gauche et droite sont tenues ensemble, la dernière enfoncée gagne (`sens`), un frôlement ne tourne jamais le volant à la place du joueur, et un mur rend la main dès qu'on braque pour s'en éloigner. En carrefour non plus, la voiture ne revient pas seule dans l'axe. Un petit témoin sous le compteur montre la touche reçue et la vraie position des roues. Les points de chaque course font monter le niveau du pilote et ouvrent des peintures.
 
 Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
 
@@ -73,6 +73,7 @@ Les quatre épreuves (Le grand saut, Contresens, Le boulevard, Poids lourd) sont
   - `js/traffic.js` : les conducteurs (distances, réflexes, freinage, embardées)
   - `js/director.js` : la caméra qui anticipe et filme les chocs du trafic
   - `js/vehicles.js` : suspension, tôle qui se plie, pièces détachables
+  - `js/lumiere.js` : ciel, reflets, rayons et ombres de contact
   - `js/world.js`, `js/fx.js`, `js/audio.js`, `js/lib.js` : ville, effets, sons, matériaux
   - `assets/son/` : les bruitages, avec l'origine de chacun dans `CREDITS.md`
 - `blender/` : les scripts qui fabriquent les modèles, les textures, la ville et les explosions
@@ -87,11 +88,12 @@ Python 3.11, puis :
 pip install -r requirements.txt
 ```
 
-Chaque script de `blender/` se lance séparément, par exemple `python cars.py` depuis ce dossier. Cinq raccourcis enchaînent les étapes :
+Chaque script de `blender/` se lance séparément, par exemple `python cars.py` depuis ce dossier. Quelques raccourcis enchaînent les étapes :
 
 - `tout.sh` : tous les véhicules, en version détaillée et en version allégée pour le lointain
 - `choc.sh` : les crash-tests simulés (avant, arrière, côté, toit) et leur transfert aux modèles, à relancer après `tout.sh` (environ 5 minutes ; `choc.sh transfert` reprend les calculs déjà faits)
 - `cuire.sh` : la ville, puis le calcul de la lumière dans la rue et sur les façades
+- `ciel.py 4096 20 ../out/ciel.npy` puis `ciel_encode.py ../out/ciel.npy ../web/assets/tex/ciel.webp` : le ciel et ses nuages (une demi-heure sur 4 cœurs)
 - `circuit.sh` : le circuit (boulevard, quai, pont, port, vieille ville, tunnel), sa lumière et son export, environ 10 minutes ; le tracé est dans `piste.py`
 - `feu.sh` : simulation puis rendu des explosions et des flammes (15 à 25 minutes sur 4 cœurs)
 
@@ -119,12 +121,14 @@ Pour contrôler l'image et le son :
 - `node egal.cjs` : le joueur percute un rival puis l'inverse, dans la même position, pour vérifier que les deux subissent la même chose
 - `node virages.cjs [type 0-2]` : combien la voiture tourne quand on garde la touche enfoncée, et la vitesse d'entrée maximale de chaque virage, gaz à fond ou pied levé
 - `node volant.cjs [type 0-2]` : fluidité du volant (rotation touche tenue, retour touche lâchée, réponse en quittant un mur)
+- `node volantc.cjs [0-3]`, `node humainc.cjs <0-3>` : le volant en carrefour, et des parties conduites comme une personne
 - `node clavier.cjs` : vraies touches du navigateur, avec chevauchement gauche et droite
 - `node attaques.cjs` : ce que vaut chaque attaque, dans les deux sens
 - `node muret.cjs`, `node traverse.cjs`, `node envers.cjs`, `node bouts.cjs` : la voiture ne colle pas aux murs ni aux rétrécissements, ne les traverse pas, casse quand il faut, et se remet dans le sens
 - `node regime.cjs sortie.wav` : enregistre le son du moteur sur un parcours type
 - `node derap.cjs` : un dérapage dans chaque virage
 - `node lieux.cjs`, `node ecrans.cjs` : le circuit et les écrans des courses en images
+- `node lumiere.cjs 300,900 so`, `node cout.cjs` : la lumière à des endroits choisis, et le temps de calcul d'une image
 - `node direct.cjs` : clics et clavier réels, passage d'un mode à l'autre
 - `node vues.cjs v 0,1,5` : la rue depuis des points fixes
 - `node car.cjs p sedan bus` : portraits de véhicules
@@ -143,6 +147,16 @@ Pour contrôler l'image et le son :
 ## Bibliothèques incluses
 
 Three.js (licence MIT) et Rapier (licence Apache 2.0). Les textes sont dans `web/lib/`.
+
+## L'image
+
+`web/js/lumiere.js` rassemble la lumière calculée en direct :
+
+- le ciel (`coupole`) : de vrais nuages en volume, éclairés par le soleil de la scène et rendus par Cycles (`blender/ciel.py`, puis `ciel_encode.py` qui les range dans une image légère)
+- les reflets des carrosseries (`Reflets`) : la rue autour du joueur est filmée sur un cube, une face par image
+- la passe `Optique`, à demi-définition : reflets de la rue sur la chaussée, ombre au contact des objets, rayons du soleil, puis recomposition guidée par la profondeur
+
+La chaussée a des plaques d'eau et un bitume lustré (`SOL` dans `world.js`) ; elle écrit son pouvoir réfléchissant dans l'alpha de l'image. Quand la carte graphique ne suit pas, `quality` dans `main.js` allège par paliers : finesse, reflets des carrosseries, lissage, reflets de la chaussée, puis toute la passe.
 
 ## Le feu et la réaction en chaîne
 

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 export const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4;
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 export function rng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-export const U = { tSunH: { value: null }, tTole: { value: null }, uSunH: { value: new THREE.Vector4(300, -40, 32, 0) }, uSunDir: { value: new V3(0, 1, 0) }, uTime: { value: 0 } };
+export const U = { tSunH: { value: null }, tTole: { value: null }, uSunH: { value: new THREE.Vector4(300, -40, 32, 0) }, uSunDir: { value: new V3(0, 1, 0) }, uTime: { value: 0 }, tVif: { value: null }, uVif: { value: 0 } };
 export const FOG = { color: new THREE.Color(.50, .53, .58), sun: new THREE.Color(1.35, .86, .47), density: .0021 };
 
 // --- le soleil direct est masqué par la carte de hauteur d'ombre calculée dans Blender, partout et à toute distance
@@ -41,8 +41,15 @@ const TUNNEL = `
 clearcoatRadiance = clearcoatRadiance * ci + ( 1. - ci ) * ra;
 #endif
 } }`;
+/** la rue filmée autour du joueur (voir lumiere.js) remplace le reflet fixe : elle défile dans le vernis et les vitres */
+export const VIF = so => `
+if ( uVif > .5 ) { float so_ = ${so};
+#ifdef USE_CLEARCOAT
+{ vec3 R = inverseTransformDirection( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix ); clearcoatRadiance = min( textureLod( tVif, R, .4 + material.clearcoatRoughness * 5. ).rgb, vec3( 9. ) ) * so_ * 1.25; }
+#endif
+{ vec3 R = inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ); radiance = mix( radiance, min( textureLod( tVif, R, material.roughness * 6. ).rgb, vec3( 9. ) ) * so_ * 1.2, smoothstep( .75, .35, material.roughness ) ); } }`;
 /** Prépare un matériau standard : soleil masqué, brouillard doré, lumière cuite optionnelle. */
-export function lit(m, { baked = false, vert = '', vmain = '', frag = '', color = '', rough = '', metal = '', emissive = '', maps = '', norm = '', out = '', uniforms = {}, key = '' } = {}) {
+export function lit(m, { baked = false, vert = '', vmain = '', frag = '', color = '', rough = '', metal = '', emissive = '', maps = '', apres = '', norm = '', out = '', fin = '', uniforms = {}, key = '' } = {}) {
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, uniforms);
     s.vertexShader = s.vertexShader.replace('void main() {', vert + '\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vmain);
@@ -52,10 +59,10 @@ export function lit(m, { baked = false, vert = '', vmain = '', frag = '', color 
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + metal)
       .replace('#include <clearcoat_normal_fragment_maps>', '#include <clearcoat_normal_fragment_maps>\n' + norm)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + emissive)
-      .replace('#include <lights_fragment_maps>', (baked ? lightMapsBaked : '#include <lights_fragment_maps>') + '\n' + maps + (baked ? '' : TUNNEL))
-      .replace('#include <opaque_fragment>', out + '\n#include <opaque_fragment>\ngl_FragColor.rgb = applyFog( gl_FragColor.rgb, vSunW, uSunDir );');
+      .replace('#include <lights_fragment_maps>', (baked ? lightMapsBaked : '#include <lights_fragment_maps>') + '\n' + maps + (baked ? '' : TUNNEL) + apres)
+      .replace('#include <opaque_fragment>', out + '\n#include <opaque_fragment>\ngl_FragColor.rgb = applyFog( gl_FragColor.rgb, vSunW, uSunDir );\n' + fin);
   };
-  m.customProgramCacheKey = () => key || [baked, vert, vmain, frag, color, rough, metal, emissive, maps, norm, out].join('|');
+  m.customProgramCacheKey = () => key || [baked, vert, vmain, frag, color, rough, metal, emissive, maps, apres, norm, out, fin].join('|');
   return m;
 }
 
@@ -91,7 +98,7 @@ const tole = `uniform sampler2D tTole; vec3 froisse( vec3 p, out vec3 g ) { vec3
 export function uber(paint = 0xffffff, o = {}) {
   const u = { uPaint: { value: new THREE.Color(paint) }, uBurn: { value: 0 }, uLamp: { value: 1 }, uTail: { value: 1 }, uBlink: { value: new THREE.Vector2() }, uDirt: { value: o.dirt ?? .12 } };
   const m = lit(o.car ? new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .05, side: o.side ?? THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide }), {
-    uniforms: u, key: 'uber' + !!o.car, vert: uberV, vmain: uberVM, frag: `varying vec4 vCol; varying vec4 vMat; varying vec3 vObj; uniform vec3 uPaint; uniform float uBurn, uLamp, uTail, uDirt; uniform vec2 uBlink;\n${noise}\nfloat gWear, gBurn, gPaint, gAO, gBack, gCre; vec3 gG;\n${o.car ? tole : ''}`,
+    uniforms: u, key: 'uber' + !!o.car, vert: uberV, vmain: uberVM, frag: `varying vec4 vCol; varying vec4 vMat; varying vec3 vObj; uniform vec3 uPaint; uniform float uBurn, uLamp, uTail, uDirt; uniform vec2 uBlink; uniform samplerCube tVif; uniform float uVif;\n${noise}\nfloat gWear, gBurn, gPaint, gAO, gBack, gCre; vec3 gG;\n${o.car ? tole : ''}`,
     color: `{ gPaint = step( .5, vMat.z ); gAO = clamp( ( vMat.z - gPaint * .50196 ) * 2.008, 0., 1. ); gBack = gl_FrontFacing ? 0. : 1.;
       vec3 a = vCol.rgb * vCol.rgb; a = mix( a, uPaint, gPaint ); float n = vn( vObj * 7. ), n2 = vn( vObj * vec3( 38., 38., 30. ) );
       gG = vec3( 0. ); gCre = 0.; ${o.car ? `if ( vMat.w > .015 ) { float k = smoothstep( .01, .45, vMat.w ); vec3 t = froisse( vObj, gG ); gCre = t.z * k; gG *= k; }
@@ -113,7 +120,7 @@ export function uber(paint = 0xffffff, o = {}) {
       #ifdef USE_CLEARCOAT
       clearcoatRadiance *= so; material.clearcoat = gPaint * ( 1. - gWear ) * ( 1. - gBurn ) * ( 1. - gBack );
       #endif
- }`
+ }`, apres: o.car ? VIF('clamp( gAO * 1.5 - .2, 0., 1. )') : ''
   });
   m.userData.u = u; return m;
 }

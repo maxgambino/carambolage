@@ -1,5 +1,5 @@
 """Carambolage - niveau 1 : le carrefour. Géométrie + éclairage global cuit par Cycles.
-x = est, y = nord, z = haut (Blender). usage : city.py build | bake-ground | bake-walls | env | sky | preview"""
+x = est, y = nord, z = haut (Blender). usage : city.py build | bake-ground | bake-walls | env | preview"""
 import bpy, sys, os, math, json, random
 import numpy as np
 from mathutils import Vector, Matrix
@@ -490,4 +490,3 @@ def pano(out,w,spp,loc,hide):
             if q.type=='MESH': q.hide_render=True
     sc.cycles.samples=spp; sc.cycles.use_denoising=not hide; sc.render.resolution_x=w; sc.render.resolution_y=w//2; sc.render.image_settings.file_format='HDR'; sc.render.filepath=out; bpy.ops.render.render(write_still=True); print('OK pano',os.path.getsize(out)//1024,'Ko')
 if MODE=='env': setup_light(); pano(A+'/tex/env.hdr',1024,48,(0,0,2.2),False)
-if MODE=='sky': setup_light(); pano(A+'/tex/sky.hdr',2048,4,(0,0,2),True)
