@@ -1,9 +1,9 @@
-"""Mobilier urbain, arbres, tremplin, débris -> props.glb ; texture de feuillage -> tex/leaf.png"""
+"""Mobilier urbain, tremplin, débris -> props.glb (les arbres sont dans arbres.py)"""
 import sys; sys.argv=['cars.py','rien']
 import runpy, os, math, random
 g=runpy.run_path('cars.py',run_name='x'); globals().update({k:g[k] for k in ('bpy','bmesh','box','cyl','from_bm','mat','M','OUT','Vector','Matrix','link','np')})
 rnd=random.Random(8); R=[]
-mat('poteau',(.035,.045,.042),.45,.6); mat('beton',(.45,.44,.42),.85); mat('bois',(.24,.12,.055),.7); mat('orange',(.85,.16,.02),.55); mat('vert',(.018,.085,.05),.35,.2); mat('jaune',(.85,.55,.02),.4); mat('toile',(.55,.05,.04),.85); mat('osier',(.42,.27,.12),.7); mat('pot',(.36,.15,.08),.8); mat('plante',(.06,.17,.035),.7); mat('fleur',(.7,.08,.16),.6); mat('af1',(.75,.2,.08),.5); mat('af2',(.06,.25,.5),.5); mat('af3',(.85,.72,.2),.5); mat('papier',(.8,.78,.72),.6); mat('gris',(.38,.4,.39),.5); mat('bleu',(.02,.1,.42),.4); mat('blanc',(.85,.85,.83),.5); mat('rouge',(.62,.03,.02),.45)
+mat('poteau',(.035,.045,.042),.45,.6); mat('beton',(.45,.44,.42),.85); mat('bois',(.24,.12,.055),.7); mat('orange',(.85,.16,.02),.55); mat('vert',(.018,.085,.05),.35,.2); mat('jaune',(.85,.55,.02),.4); mat('toile',(.55,.05,.04),.85); mat('osier',(.42,.27,.12),.7); mat('pot',(.36,.15,.08),.8); mat('plante',(.06,.17,.035),.7); mat('fleur',(.7,.08,.16),.6); mat('af1',(.75,.2,.08),.5); mat('af2',(.06,.25,.5),.5); mat('af3',(.85,.72,.2),.5); mat('papier',(.8,.78,.72),.6); mat('fonte',(.085,.082,.078),.48,.7); mat('gris',(.38,.4,.39),.5); mat('bleu',(.02,.1,.42),.4); mat('blanc',(.85,.85,.83),.5); mat('rouge',(.62,.03,.02),.45)
 mat('verre',(.3,.36,.36),.05,0,alpha=.25); mat('ecorce',(.12,.09,.065),.95); mat('feuille',(.1,.17,.035),.75); mat('feu_v',(.02,.5,.2),.3,0,emit=(.05,1,.45),es=4); mat('feu_r',(.12,.01,.01),.4); mat('ecran',(.05,.12,.1),.3,0,emit=(.3,.8,.6),es=.8)
 def add(n,b,mats,s=35): o=from_bm(b,n,mats,None,s); R.append(o); return o
 b=bmesh.new(); cyl(b,(0,0,.35),.12,.7,'Z',0,12,.085); cyl(b,(0,0,3.9),.07,6.4,'Z',0,10,.045)     # lampadaire, crosse vers +X (chaussée)
@@ -95,8 +95,8 @@ b=bmesh.new(); cyl(b,(0,0,.004),.42,.012,'Z',0,28); cyl(b,(0,0,.006),.36,.014,'Z
 for i in range(-3,4):
     for j in range(-3,4):
         if i*i+j*j<9.5: box(b,(i*.095,j*.095,.013),(.055,.055,.006),0)
-add('plaque',b,['gris','poteau'])
-b=bmesh.new(); box(b,(0,0,.004),(.46,.8,.012),0); box(b,(0,0,.008),(.4,.74,.01),1); [box(b,(0,-.32+.08*k,.012),(.4,.035,.01),0) for k in range(9)]; add('avaloir',b,['gris','black'])
+add('plaque',b,['fonte','poteau'])
+b=bmesh.new(); box(b,(0,0,.004),(.46,.8,.012),0); box(b,(0,0,.008),(.4,.74,.01),1); [box(b,(0,-.32+.08*k,.012),(.4,.035,.01),0) for k in range(9)]; add('avaloir',b,['fonte','black'])
 # tremplin : plateau de chantier, entrée en y=0, monte vers +Y (12,5 m x 4,6 m, h 1,75)
 b=bmesh.new(); L,W,H,n=12.5,4.6,1.75,10
 prof=lambda t:H*(t**1.25)
@@ -118,45 +118,5 @@ for i in range(4):
     b=bmesh.new(); n=6; pts=[b.verts.new((math.cos(a)*rnd.uniform(.12,.3),math.sin(a)*rnd.uniform(.12,.3),rnd.uniform(-.05,.05))) for a in [k/n*math.tau for k in range(n)]]; c=b.verts.new((0,0,.05))
     for k in range(n): b.faces.new((c,pts[k],pts[(k+1)%n]))
     r=bmesh.ops.solidify(b,geom=b.faces[:],thickness=.02); add(f'debris{i}',b,['paint'],20)
-# arbre : tronc + branches récursives, puis cartes de feuillage orientées
-b=bmesh.new(); tips=[]
-def limb(p,d,l,r,k):
-    q=p+d*l; m=Matrix.Translation((p+q)/2)@d.to_track_quat('Z','Y').to_matrix().to_4x4(); bmesh.ops.create_cone(b,cap_ends=False,segments=7 if k<2 else 5,radius1=r,radius2=r*.68,depth=l*1.04,matrix=m)
-    if k>=2: tips.append((q,d)); tips.append((p+d*l*.55,d))
-    if k<5:
-        for i in range(3 if k<2 else 2):
-            a=rnd.random()*math.tau; ax=Vector((math.cos(a),math.sin(a),.15)); e=(d*1.0+ax*rnd.uniform(.55,.95)).normalized(); e.z=max(e.z,.05); limb(q,e.normalized(),l*rnd.uniform(.62,.8),r*.62,k+1)
-limb(Vector((0,0,0)),Vector((.02,.01,1)).normalized(),2.5,.15,0); t=from_bm(b,'tree_trunk',['ecorce'],None,60); R.append(t)
-me=bpy.data.meshes.new('tree_leaves'); V=[];F=[];UV=[];NO=[]; ctr=sum((p for p,_ in tips),Vector())/len(tips); rnd.shuffle(tips); 
-RAD=max((p-ctr).length for p,_ in tips); CO=[]
-for p,d in tips[:620]:
-    for _ in range(2):
-        s=rnd.uniform(.34,.62); n=((p-ctr).normalized()*.7+Vector([rnd.gauss(0,.7) for _ in range(3)])).normalized(); u=n.orthogonal().normalized(); u=Matrix.Rotation(rnd.random()*6.3,3,n)@u; w=n.cross(u); c=p+Vector([rnd.gauss(0,.24) for _ in range(3)]); i=len(V); t=min(1,(c-ctr).length/RAD); sh=(.3+.7*t**1.4)*(.72+.28*max(0,min(1,.5+(c.z-ctr.z)/3)))*rnd.uniform(.82,1.12)
-        for a,bb in ((-1,-1),(1,-1),(1,1),(-1,1)): q=c+u*a*s+w*bb*s-n*.12*(a*a+bb*bb-1); V.append(q); NO.append(((q-ctr).normalized()*1.1+n*.35*(1 if n.dot(q-ctr)>0 else -1)+Vector((0,0,.3))).normalized()); CO.append(sh)
-        F.append((i,i+1,i+2,i+3)); UV+=[(0,0),(1,0),(1,1),(0,1)]
-me.from_pydata(V,[],F); me.attributes.new('_AO','FLOAT','POINT').data.foreach_set('value',CO); ul=me.uv_layers.new(name='UVMap'); ul.data.foreach_set('uv',np.array(UV,'f4').ravel()); me.materials.append(M['feuille']); [setattr(p,'use_smooth',True) for p in me.polygons]; me.normals_split_custom_set_from_vertices(NO); R.append(link(bpy.data.objects.new('tree_leaves',me)))
-print('tips',len(tips),'hauteur',max(p.z for p,_ in tips))
 g['occlusion_props'](R)
 bpy.ops.export_scene.gltf(filepath=OUT+'/props.glb',export_format='GLB',export_yup=True,export_apply=True,export_animations=False,export_attributes=True); print('OK props',os.path.getsize(OUT+'/props.glb')//1024,'Ko',[o.name for o in R])
-# ---- texture de feuillage rendue par Cycles
-for o in list(bpy.data.objects): bpy.data.objects.remove(o)
-import addon_utils; addon_utils.enable('cycles'); sc=bpy.context.scene; b=bmesh.new()
-def leaf(p,a,s,t):
-    n=7; L=[];Rr=[];Mi=[]
-    for i in range(n):
-        u=i/(n-1); w=.27*math.sin(math.pi*u**.75)*(1+.12*(i%2)); L.append((-w,u,.06*u*u));Rr.append((w,u,.06*u*u));Mi.append((0,u,-.03+.06*u*u))
-    X=Matrix.Translation(p)@Matrix.Rotation(a,4,'Z')@Matrix.Rotation(t,4,'X')@Matrix.Rotation(rnd.gauss(0,.5),4,'Y')@Matrix.Scale(s,4); mi=rnd.randrange(3)
-    v=[[b.verts.new(X@Vector(c)) for c in r] for r in (L,Mi,Rr)]
-    for i in range(n-1):
-        for r in (0,1):
-            f=b.faces.new((v[r][i],v[r+1][i],v[r+1][i+1],v[r][i+1])); f.material_index=mi
-for k in range(210):
-    a=rnd.random()*math.tau; r=.82*math.sqrt(rnd.random()); leaf(Vector((math.cos(a)*r*.86,math.sin(a)*r*.86,rnd.uniform(-.3,.3))),a-math.pi/2+rnd.gauss(0,.8),rnd.uniform(.13,.22),rnd.gauss(0,.45))
-for i,c in enumerate([(.1,.2,.035),(.17,.27,.05),(.065,.14,.03)]): mat(f'lf{i}',c,.6)
-from_bm(b,'f',['lf0','lf1','lf2'],None,0)
-c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=2.1; o=bpy.data.objects.new('c',c); o.location=(0,0,5); link(o); sc.camera=o
-w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(1,1,1,1); w.node_tree.nodes['Background'].inputs[1].default_value=1.6
-sc.render.engine='CYCLES'; sc.cycles.samples=48; sc.render.film_transparent=True; sc.render.resolution_x=sc.render.resolution_y=512; sc.view_settings.view_transform='Standard'; sc.render.image_settings.color_mode='RGBA'; sc.render.filepath=os.path.abspath('../out/leaf.png'); bpy.ops.render.render(write_still=True)
-from PIL import Image, ImageFilter
-im=Image.open('../out/leaf.png'); a=np.array(im).astype('f4'); al=a[...,3]/255; from scipy.ndimage import gaussian_filter as gf
-bl=np.dstack([gf(a[...,i]*al,14)/np.maximum(gf(al,14),1e-3) for i in range(3)]); rgb=a[...,:3]*al[...,None]+bl*(1-al[...,None]); Image.fromarray(np.dstack([rgb,a[...,3]]).clip(0,255).astype('u1')).save(OUT+'/tex/leaf.png'); print('OK leaf')

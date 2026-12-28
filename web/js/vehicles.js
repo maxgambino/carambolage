@@ -41,9 +41,24 @@ export function prepareModel(name, root, low) {
   let pare = null; if (gl) { const q = gl.attributes.position.array, I = gl.index.array, z0 = SPEC[name].cab[0], k = []; for (let i = 0; i < I.length; i += 3) { const [a, b, c] = [I[i] * 3, I[i + 1] * 3, I[i + 2] * 3], u = [q[b] - q[a], q[b + 1] - q[a + 1], q[b + 2] - q[a + 2]], w = [q[c] - q[a], q[c + 1] - q[a + 1], q[c + 2] - q[a + 2]], nx = u[1] * w[2] - u[2] * w[1], ny = u[2] * w[0] - u[0] * w[2], nz = u[0] * w[1] - u[1] * w[0], l = Math.hypot(nx, ny, nz) || 1; if (Math.abs(nx) / l < .6 && (q[a + 2] + q[b + 2] + q[c + 2]) / 3 < z0 + (SPEC[name].m > 3000 ? .6 : 1.05) && Math.abs(nz) / l > .3) k.push(I[i], I[i + 1], I[i + 2]); } pare = new THREE.BufferAttribute(new Uint32Array(k), 1); }
   const W = wheels.map(w => { const geo = merge(w.meshes); return { name: w.name, pos: w.pos, geo, lo: merge(L.wheels.find(l => l.name === w.name).meshes), r: geo.boundingBox.max.y, front: w.pos.z < 0 }; });
   body.userData.parts.forEach(p => { const c = new V3(), b = new THREE.Box3(); for (let i = p.v0; i < p.v1; i++) b.expandByPoint(c.set(P[i * 3], P[i * 3 + 1], P[i * 3 + 2])); p.c = b.getCenter(new V3()); p.s = b.getSize(new V3()); });
-  return models[name] = { name, body, low: merge(L.meshes), glass: gl, pare, eB: body.userData.ecrase, eG: gl && gl.userData.ecrase, weld, nw: g, noiseB: mk(body), noiseG: gl && mk(gl), wheels: W, bb, parts: body.userData.parts };
+  W.forEach((w, i) => w.k = name + i);
+  /** voiture à l'arrêt en une seule géométrie (stationnement) : coque allégée, vitres sombres, roues */
+  const garee = () => { const v = L.glass.map(m => { const c = new THREE.Mesh(m.geometry, new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: .05, metalness: 0 })); c.name = 'vitre'; c.applyMatrix4(m.matrixWorld); c.updateMatrixWorld(); return c; }); return colle([[merge([...L.meshes, ...v]), null], ...W.map(w => [w.lo, w.pos])]); };
+  return models[name] = { garee, name, body, low: merge(L.meshes), glass: gl, pare, eB: body.userData.ecrase, eG: gl && gl.userData.ecrase, weld, nw: g, noiseB: mk(body), noiseG: gl && mk(gl), wheels: W, bb, parts: body.userData.parts };
 }
 
+/** réunit des géométries déjà fusionnées, chacune décalée */
+function colle(l) {
+  const n = l.reduce((a, [g]) => a + g.attributes.position.count, 0), I = [], o = { position: [new Float32Array(n * 3), 3], normal: [new Float32Array(n * 3), 3], aCol: [new Uint8Array(n * 4), 4], aMat: [new Uint8Array(n * 4), 4] }; let v = 0;
+  for (const [g, d] of l) { for (const k in o) o[k][0].set(g.attributes[k].array, v * o[k][1]); const c = g.attributes.position.count; if (d) for (let i = 0; i < c; i++) { o.position[0][(v + i) * 3] += d.x; o.position[0][(v + i) * 3 + 1] += d.y; o.position[0][(v + i) * 3 + 2] += d.z; } for (const i of g.index.array) I.push(i + v); v += c; }
+  const g = new THREE.BufferGeometry(); for (const k in o) g.setAttribute(k, new THREE.BufferAttribute(...o[k], k[0] === 'a')); g.setIndex(I); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+}
+/** roues détaillées (roues.glb) : une géométrie par modèle et par côté ; étrier fixe et voile de vitesse à part */
+export function monteRoues(R) {
+  for (const M of Object.values(models)) { if (!R[M.name + '_R']) continue; const t = {};
+    for (const w of M.wheels) { const c = w.pos.x > 0 ? 'D' : 'G', f = k => t[c + k] ??= ((g = R[M.name + '_R' + k]) => c === 'D' ? g : g.clone().rotateY(Math.PI))(); w.k = M.name + c; w.geo = f(''); w.lo = f('_lo'); w.etrier = f('_e'); w.voile = f('_d'); } }
+}
+const CAPR = 120, voileMat = () => lit(new THREE.MeshStandardMaterial({ color: 0x8d9094, metalness: .85, roughness: .36, transparent: true, depthWrite: false, side: THREE.DoubleSide }), { key: 'voile', vert: 'attribute float aF; varying float vF; varying vec3 vObj;', vmain: 'vF = aF; vObj = position;', frag: 'varying float vF; varying vec3 vObj;', color: 'float rv = length( vObj.yz ); diffuseColor.rgb *= .62 + .16 * sin( rv * 95. ) * sin( rv * 41. ); diffuseColor.a = vF;' });
 const _v = new V3(), _v2 = new V3(), _q = new Q4(), _m = new M4(), _f = new V3(), _r = new V3(), _u = new V3(), _p = new V3(), _F = new V3(), _T = new V3(), _n = new V3(), Z0 = new M4().makeScale(0, 0, 0);
 const glassMat = () => lit(new THREE.MeshPhysicalMaterial({ color: 0x0a0e10, roughness: .04, metalness: 0, transparent: true, opacity: .5, envMapIntensity: 1.35, specularIntensity: 1, side: THREE.DoubleSide, depthWrite: false }), { key: 'carglass', out: 'diffuseColor.a = clamp( opacity + pow( 1. - abs( dot( normalize( vViewPosition ), normal ) ), 3. ) * .5, 0., 1. );' });
 /** vitrage étoilé puis pulvérisé : uP = point d'impact + force (0 à 1 étoile, au-delà verre blanchi) */
@@ -56,8 +71,8 @@ let sharedGlass = null;
 export class Fleet {
   constructor(scene, world, hooks) {
     this.scene = scene; this.world = world; this.h = hooks; this.list = []; this.byCollider = new Map(); this.loose = []; this.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
-    sharedGlass ??= glassMat(); this.wheelMat = uber(0xffffff, { dirt: .35 }); this.wheelInst = {}; this.eye = new V3(); const CAP = 84;
-    for (const [n, m] of Object.entries(models)) m.wheels.forEach((w, i) => { for (const [k, geo] of [[n + i, w.geo], [n + i + 'l', w.lo], [n + i + 'o', w.lo]]) { const om = k.endsWith('o'), im = new THREE.InstancedMesh(geo, om ? OMBRE : this.wheelMat, CAP); im.count = 0; im.frustumCulled = false; im.castShadow = k !== n + i; im.receiveShadow = !om; scene.add(im); this.wheelInst[k] = im; } });
+    sharedGlass ??= glassMat(); this.wheelMat = uber(0xffffff, { dirt: .2 }); this.wheelInst = {}; this.eye = new V3(); const vm = voileMat();
+    for (const m of Object.values(models)) for (const w of m.wheels) if (!this.wheelInst[w.k]) for (const [q, geo] of [['', w.geo], ['l', w.lo], ['o', w.lo], ['e', w.etrier], ['d', w.voile]]) { if (!geo) continue; let g = geo; if (q === 'd') { g = geo.clone(); g.setAttribute('aF', new THREE.InstancedBufferAttribute(new Float32Array(CAPR), 1)); } const im = new THREE.InstancedMesh(g, q === 'o' ? OMBRE : q === 'd' ? vm : this.wheelMat, CAPR); im.count = 0; im.visible = false; im.frustumCulled = false; im.castShadow = q === 'l' || q === 'o'; im.receiveShadow = q !== 'o'; if (q === 'd') im.renderOrder = .5; scene.add(im); this.wheelInst[w.k + q] = im; }
   }
   add(type, x, y, z, yaw, o = {}) {
     const M = models[type], S = SPEC[type], W = this.world, v = { type, M, S, m: o.m || S.m, hp: S.hp, dmg: 0, wrecked: false, exploded: false, burning: 0, steer: 0, drive: 0, brake: 0, grip: 1.25, speed: 0, crush: [0, 0, 0, 0], partDmg: {}, gone: {}, player: !!o.player, ai: o.ai || null, id: this.nid = (this.nid || 0) + 1, spin: 0, pos: new V3(x, y, z), quat: new Q4(), vel: new V3(), t: 0, glass: 1, prevV: new V3() };
@@ -149,9 +164,11 @@ export class Fleet {
     for (const k in this.wheelInst) this.wheelInst[k].count = 0; let budget = 5;
     for (const v of this.list) {
       const t = v.rb.translation(), r = v.rb.rotation(); v.pos.set(t.x, t.y, t.z); v.quat.set(r.x, r.y, r.z, r.w); v.mesh.position.copy(v.pos); v.mesh.quaternion.copy(v.quat); if (v.penche) v.mesh.quaternion.multiply(_q.setFromEuler(_e.set(v.penche[1], 0, v.penche[0]))); if (v.dirty && budget-- > 0) this.normals(v); v.mesh.updateMatrix(); v.mesh.updateMatrixWorld(); const d2 = v.pos.distanceToSquared(this.eye), far = d2 > (this.leger ? 500 : 2500); v.ombre.visible = !v.own && !far; v.mesh.castShadow = v.own ? d2 < (this.leger ? 300 : 1200) : far; if (!v.own) v.mesh.geometry = far ? v.M.low : v.M.body;
-      const loin = d2 > (this.leger ? 300 : 900); for (const w of v.wheels) { const im = this.wheelInst[v.type + w.i + (loin ? 'l' : '')], om = this.wheelInst[v.type + w.i + 'o']; if (im.count >= 84) continue; if (w.body) { const a = w.body.translation(), b = w.body.rotation(); _m.compose(_p.set(a.x, a.y, a.z), _q.set(b.x, b.y, b.z, b.w), _v.set(1, 1, 1)); } else { w.y = lerp(w.y, w.w.r + w.comp - .12, .5); _q.setFromEuler(_e.set(w.rot, (w.w.front ? -v.steer : 0) + (w.toe || 0), w.tilt || 0, 'YXZ')); _m.compose(_p.set(w.x, w.y, w.z), _q, _v.set(1, 1, 1)).premultiply(v.mesh.matrixWorld); } im.setMatrixAt(im.count++, _m); if (!loin && om.count < 84) om.setMatrixAt(om.count++, _m); }
+      const loin = d2 > (this.leger ? 300 : 900); for (const w of v.wheels) { const kr = w.w.k, im = this.wheelInst[kr + (loin ? 'l' : '')], om = this.wheelInst[kr + 'o']; if (im.count >= CAPR) continue; if (w.body) { const a = w.body.translation(), b = w.body.rotation(); _m.compose(_p.set(a.x, a.y, a.z), _q.set(b.x, b.y, b.z, b.w), _v.set(1, 1, 1)); } else { w.y = lerp(w.y, w.w.r + w.comp - .12, .5); _q.setFromEuler(_e.set(w.rot, (w.w.front ? -v.steer : 0) + (w.toe || 0), w.tilt || 0, 'YXZ')); _m.compose(_p.set(w.x, w.y, w.z), _q, _v.set(1, 1, 1)).premultiply(v.mesh.matrixWorld); } im.setMatrixAt(im.count++, _m); if (loin) continue; if (om.count < CAPR) om.setMatrixAt(om.count++, _m); if (w.body || !w.w.etrier) continue;
+        const vf = clamp((Math.abs(v.speed || 0) - 13) / 24, 0, 1) * .82, dm = this.wheelInst[kr + 'd'], em = this.wheelInst[kr + 'e']; if (vf > .02) { dm.geometry.attributes.aF.array[dm.count] = vf; dm.setMatrixAt(dm.count++, _m); }
+        _q.setFromEuler(_e.set(w.w.front ? 1.2 : -1.2, (w.w.front ? -v.steer : 0) + (w.toe || 0), w.tilt || 0, 'YXZ')); em.setMatrixAt(em.count++, _m.compose(_p.set(w.x, w.y, w.z), _q, _v.set(1, 1, 1)).premultiply(v.mesh.matrixWorld)); }
     }
-    for (const k in this.wheelInst) this.wheelInst[k].instanceMatrix.needsUpdate = true;
+    for (const k in this.wheelInst) { const im = this.wheelInst[k]; im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; if (im.geometry.attributes.aF) im.geometry.attributes.aF.needsUpdate = true; }
     for (const l of this.loose) if (!l.rb.isSleeping()) { const a = l.rb.translation(), b = l.rb.rotation(); l.mesh.position.set(a.x, a.y, a.z); l.mesh.quaternion.set(b.x, b.y, b.z, b.w); }
   }
 }

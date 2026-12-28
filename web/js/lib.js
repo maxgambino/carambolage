@@ -48,7 +48,7 @@ clearcoatRadiance = clearcoatRadiance * ci + ( 1. - ci ) * ra;
 export const VIF = so => `
 if ( uVif > .5 ) { float so_ = ${so};
 #ifdef USE_CLEARCOAT
-{ vec3 R = inverseTransformDirection( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix ); clearcoatRadiance = min( textureLod( tVif, R, .4 + material.clearcoatRoughness * 5. ).rgb, vec3( 9. ) ) * so_ * 1.25; }
+{ vec3 R = inverseTransformDirection( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix ); clearcoatRadiance = min( textureLod( tVif, R, .2 + material.clearcoatRoughness * 5. ).rgb, vec3( 9. ) ) * so_ * 1.7; }
 #endif
 { vec3 R = inverseTransformDirection( reflect( - geometryViewDir, geometryNormal ), viewMatrix ); radiance = mix( radiance, min( textureLod( tVif, R, material.roughness * 6. ).rgb, vec3( 9. ) ) * so_ * 1.2, smoothstep( .75, .35, material.roughness ) ); } }`;
 /** Prépare un matériau standard : soleil masqué, brouillard doré, lumière cuite optionnelle. */
@@ -91,7 +91,7 @@ export function merge(meshes) {
   g.setAttribute('aCol', new THREE.BufferAttribute(col, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(mat, 4, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.parts = parts; g.userData.ecrase = cr; return g;
 }
 const uberV = 'attribute vec4 aCol; attribute vec4 aMat; varying vec4 vCol; varying vec4 vMat; varying vec3 vObj;', uberVM = 'vCol = aCol; vMat = aMat; vObj = position;';
-const noise = `float h31( vec3 p ) { p = fract( p * vec3( .1031, .1030, .0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
+export const noise = `float h31( vec3 p ) { p = fract( p * vec3( .1031, .1030, .0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 float vn( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( mix( h31( i ), h31( i + vec3( 1, 0, 0 ) ), f.x ), mix( h31( i + vec3( 0, 1, 0 ) ), h31( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( h31( i + vec3( 0, 0, 1 ) ), h31( i + vec3( 1, 0, 1 ) ), f.x ), mix( h31( i + vec3( 0, 1, 1 ) ), h31( i + vec3( 1 ) ), f.x ), f.y ), f.z ); }`;
 /** relief de tôle froissée (texture issue de Blender) projeté selon les trois axes : pente en repère véhicule, z = arête */
 const tole = `uniform sampler2D tTole; vec3 froisse( vec3 p, out vec3 g ) { vec3 dx = dFdx( p ), dy = dFdy( p ), w = abs( cross( dx, dy ) ); w = pow( w / max( max( w.x, w.y ), w.z ), vec3( 4. ) ); w /= w.x + w.y + w.z; float s = 1.05;
@@ -103,7 +103,7 @@ export function uber(paint = 0xffffff, o = {}) {
   const m = lit(o.car ? new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .05, side: o.side ?? THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ roughness: 1, metalness: 1, side: o.side ?? THREE.FrontSide }), {
     uniforms: u, key: 'uber' + !!o.car, vert: uberV, vmain: uberVM, frag: `varying vec4 vCol; varying vec4 vMat; varying vec3 vObj; uniform vec3 uPaint; uniform float uBurn, uLamp, uTail, uDirt; uniform vec2 uBlink; uniform samplerCube tVif; uniform float uVif;\n${noise}\nfloat gWear, gBurn, gPaint, gAO, gBack, gCre; vec3 gG;\n${o.car ? tole : ''}`,
     color: `{ gPaint = step( .5, vMat.z ); gAO = clamp( ( vMat.z - gPaint * .50196 ) * 2.008, 0., 1. ); gBack = gl_FrontFacing ? 0. : 1.;
-      vec3 a = vCol.rgb * vCol.rgb; a = mix( a, uPaint, gPaint ); float n = vn( vObj * 7. ), n2 = vn( vObj * vec3( 38., 38., 30. ) );
+      vec3 a = vCol.rgb * vCol.rgb; a = mix( a, uPaint, gPaint ); ${o.car ? `{ float nv = clamp( abs( dot( normalize( vViewPosition ), normalize( vNormal ) ) ), 0., 1. ); a = mix( a, a * mix( vec3( .42, .42, .5 ), vec3( 1.18, 1.17, 1.14 ), sqrt( nv ) ), gPaint ); }` : ''} float n = vn( vObj * 7. ), n2 = vn( vObj * vec3( 38., 38., 30. ) );
       gG = vec3( 0. ); gCre = 0.; ${o.car ? `if ( vMat.w > .015 ) { float k = smoothstep( .01, .45, vMat.w ); vec3 t = froisse( vObj, gG ); gCre = t.z * k; gG *= k; }
       // peinture : tient sur les facettes, éclate sur les arêtes ; rayures et traces de frottement dans le sens du choc
       float ray = vn( vObj * vec3( 5., 140., 9. ) + 3.1 ) * vn( vObj * vec3( 9., 60., 5. ) );
@@ -113,7 +113,8 @@ export function uber(paint = 0xffffff, o = {}) {
       a = mix( a, vec3( .05, .048, .046 ), gBack * gPaint );
       gBurn = clamp( uBurn * 1.5 - n * .5, 0., 1. ); a = mix( a, mix( vec3( .012 ), vec3( .075, .05, .035 ), n * n2 ), gBurn ); diffuseColor.rgb = a * mix( .55, 1., gAO ); }`,
     rough: 'roughnessFactor = mix( mix( vMat.x, .42, gWear * gPaint ), .92, max( gBurn, gBack * gPaint ) );', metal: 'metalnessFactor = mix( mix( vMat.y, .75, gWear * gPaint ), .1, gBurn );',
-    norm: o.car ? `if ( vMat.w > .015 ) { vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), ox = dFdx( vObj ), oy = dFdy( vObj ), fn = normalize( cross( sx, sy ) ); if ( dot( fn, normal ) < 0. ) fn = - fn; float k = smoothstep( .05, .6, vMat.w ); vec3 N = normalize( mix( normal, fn, k * .3 ) ), r1 = cross( sy, N ), r2 = cross( N, sx ); float dt = dot( sx, r1 ); vec3 g = sign( dt ) * ( dot( gG, ox ) * r1 + dot( gG, oy ) * r2 ); normal = normalize( abs( dt ) * N - g * .85 );
+    norm: o.car ? `if ( gPaint > .5 ) { float kp = smoothstep( 6., 1.5, length( vViewPosition ) ) * ( 1. - gWear ); if ( kp > 0. ) { vec3 cp = floor( vObj * 430. ); normal = normalize( normal + ( vec3( h31( cp ), h31( cp + 7.1 ), h31( cp + 13.7 ) ) - .5 ) * .07 * kp ); } }
+      if ( vMat.w > .015 ) { vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), ox = dFdx( vObj ), oy = dFdy( vObj ), fn = normalize( cross( sx, sy ) ); if ( dot( fn, normal ) < 0. ) fn = - fn; float k = smoothstep( .05, .6, vMat.w ); vec3 N = normalize( mix( normal, fn, k * .3 ) ), r1 = cross( sy, N ), r2 = cross( N, sx ); float dt = dot( sx, r1 ); vec3 g = sign( dt ) * ( dot( gG, ox ) * r1 + dot( gG, oy ) * r2 ); normal = normalize( abs( dt ) * N - g * .85 );
       #ifdef USE_CLEARCOAT
       clearcoatNormal = normal;
       #endif

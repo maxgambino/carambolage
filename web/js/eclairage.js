@@ -22,8 +22,8 @@ export class Lampes {
   image(F, W, cam, opt) {
     this.n = 0; const src = [], cp = cam.position; cam.getWorldDirection(_c); const vu = (x, y, z, m) => (x - cp.x) * _c.x + (y - cp.y) * _c.y + (z - cp.z) * _c.z > m;
     for (const v of F.list) {
-      const e = v.pos.distanceTo(cp); if (e > 210 || v.exploded) continue; const u = v.mat.userData.u, L = lampes(v.M.body); _d.set(0, 0, -1).applyQuaternion(v.quat); const f = ((cp.x - v.pos.x) * _d.x + (cp.z - v.pos.z) * _d.z) / Math.max(e, 1), on = u.uLamp.value, ar = u.uTail.value;
-      if (f > .05 && on) for (const q of L.av) if (q) this.pose(_a.copy(q).applyQuaternion(v.quat).add(v.pos), .85, BLANC, 1.9 * f * f, 1.25);
+      const e = v.pos.distanceTo(cp); if (e > 210 || v.exploded) continue; const u = v.mat.userData.u, L = lampes(v.M.body); _d.set(0, 0, -1).applyQuaternion(v.quat); const f = ((cp.x - v.pos.x) * _d.x + (cp.z - v.pos.z) * _d.z) / Math.max(e, 1), on = u.uLamp.value, ar = u.uTail.value, pr = clamp(.2 + e / 30, .28, 1);
+      if (f > .05 && on) for (const q of L.av) if (q) this.pose(_a.copy(q).applyQuaternion(v.quat).add(v.pos), .85 * pr, BLANC, 1.9 * f * f * pr, 1.25);
       if (f < -.05 && ar) for (const q of L.ar) if (q) this.pose(_a.copy(q).applyQuaternion(v.quat).add(v.pos), (.34 + ar * .07) * (e > 12 ? .8 : 1), ROUGE, (ar > 2 ? 2.4 : .75) * -f, 1.3);
       if (on && L.av[0] && L.av[1] && e < 95 && vu(v.pos.x, v.pos.y, v.pos.z, -22)) { _a.copy(L.av[0]).add(L.av[1]).multiplyScalar(.5).applyQuaternion(v.quat).add(v.pos).addScaledVector(_d, .25); src.push({ e: e - (v.player ? 200 : 0), x: _a.x, y: _a.y + .1, z: _a.z, dx: _d.x, dy: _d.y - .075, dz: _d.z, cos: .82, R: 38, c: BLANC, k: 3 }); }
       if (ar > 2 && e < 40 && L.ar[0] && L.ar[1]) { _a.copy(L.ar[0]).add(L.ar[1]).multiplyScalar(.5).applyQuaternion(v.quat).add(v.pos).addScaledVector(_d, -.3); src.push({ e: e + 12, x: _a.x, y: _a.y, z: _a.z, dx: -_d.x, dy: -.1, dz: -_d.z, cos: .2, R: 7, c: ROUGE, k: 1.1 }); }

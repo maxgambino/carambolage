@@ -165,17 +165,31 @@ def construire():
     bas=ch.setdefault('fond',Mesh()); front(F_(demi,LB-9),F_(-demi,LB-9),[3,4,4,5,5,6]); front(F_(-demi-8,LB),F_(-demi-8,-42),[3,4,4,5]); front(F_(demi+8,-60),F_(demi+8,LB),[3,4,5])
     # ---------------------------------------------------------------- port : conteneurs, navire, grues
     def cont(M,Q,l0,d0,z,m,face,fin=True):
-        """conteneur de 12 m ; tôle ondulée sur la face côté route"""
-        L,W,H=12.19,2.44,2.6; l1=l0+W; n=30 if fin else 1; lf,ex=(l0,-1) if face<0 else (l1,1)
-        for i in range(n):
-            a,b=d0+L*i/n,d0+L*(i+1)/n; c=(b-a); of=(0,.05) if i%2 else (.05,0); e=[Q(lf-ex*of[0]*fin,a,z+.12),Q(lf-ex*of[0]*fin,a+c*.0,z+H-.12),Q(lf-ex*of[1]*fin,b,z+H-.12),Q(lf-ex*of[1]*fin,b,z+.12)]; M.quad(*(e if ex<0 else e[::-1]),m)
+        """conteneur de 12 m ; près de la route : tôle trapézoïdale en retrait du cadre, pièces de coin, portes à barres de verrouillage"""
+        L,W,H=12.19,2.44,2.6; l1=l0+W; lf,ex=(l0,-1) if face<0 else (l1,1); g=lambda *e:M.quad(*(e if ex<0 else e[::-1]),m)
+        if fin:
+            pr=[(d0+.15,0),(d0+.15,.055)]; n=27; q=(L-.3)/n
+            for i in range(n): x=d0+.15+q*i; pr+=[(x+q*.32,.055),(x+q*.5,.012),(x+q*.82,.012),(x+q,.055)]
+            pr+=[(d0+L-.15,0)]
+            for (a,u),(b,v) in zip(pr,pr[1:]): g(Q(lf-ex*u,a,z+.12),Q(lf-ex*u,a,z+H-.12),Q(lf-ex*v,b,z+H-.12),Q(lf-ex*v,b,z+.12))
+            for a,b in ((0,.15),(L-.15,L)): g(Q(lf,d0+a,z+.12),Q(lf,d0+a,z+H-.12),Q(lf,d0+b,z+H-.12),Q(lf,d0+b,z+.12))
+            for a in (.035,L-.155):
+                for h in (.03,H-.11): e=[Q(lf+ex*.024,d0+a,z+h),Q(lf+ex*.024,d0+a,z+h+.08),Q(lf+ex*.024,d0+a+.12,z+h+.08),Q(lf+ex*.024,d0+a+.12,z+h)]; M.quad(*(e if ex<0 else e[::-1]),'noir')
+            for x in (.35,.95,1.5,2.1): tige(M,Q(l0+x,d0-.05,z+.08),Q(l0+x,d0-.05,z+H-.08),.018,'metal')
+            for x in (.55,1.7): tige(M,Q(l0+x-.22,d0-.07,z+1.05),Q(l0+x+.22,d0-.07,z+1.05),.02,'metal')
+            tige(M,Q(l0+1.22,d0-.01,z+.1),Q(l0+1.22,d0-.01,z+H-.1),.012,'noir')
+        else: g(Q(lf,d0,z+.12),Q(lf,d0,z+H-.12),Q(lf,d0+L,z+H-.12),Q(lf,d0+L,z+.12))
         for z0,z1 in ((0,.14),(H-.14,H)): e=[Q(lf+ex*.02,d0,z+z0),Q(lf+ex*.02,d0,z+z1),Q(lf+ex*.02,d0+L,z+z1),Q(lf+ex*.02,d0+L,z+z0)]; M.quad(*(e if ex<0 else e[::-1]),m)
         lo=l1 if face<0 else l0; e=[Q(lo,d0,z),Q(lo,d0+L,z),Q(lo,d0+L,z+H),Q(lo,d0,z+H)]; M.quad(*(e if ex<0 else e[::-1]),m)
         M.quad(Q(l0,d0,z),Q(l1,d0,z),Q(l1,d0,z+H),Q(l0,d0,z+H),m); M.quad(Q(l1,d0+L,z),Q(l0,d0+L,z),Q(l0,d0+L,z+H),Q(l1,d0+L,z+H),m); M.quad(Q(l0,d0,z+H),Q(l1,d0,z+H),Q(l1,d0+L,z+H),Q(l0,d0+L,z+H),m)
+    rl=random.Random(31)
     def pile(s,sg,l,mx,fin=True):
         p,t=at(s); r=(t[1],-t[0]); Q=lambda l,d,z:(p[0]+r[0]*l+t[0]*d,p[1]+r[1]*l+t[1]*d,z)
         for rg in range(2):
-            for k in range(max(1,rnd.randint(1,mx)+rg)): cont(C(s),Q,(l+rg*2.55 if sg>0 else -l-2.44-rg*2.55),-6.1+rnd.uniform(-.06,.06),k*2.6,f'cont{rnd.choice((0,0,1,1,2,3,4,5))}',-sg,fin and rg==0)
+            for k in range(max(1,rnd.randint(1,mx)+rg)):
+                d=-6.1+rnd.uniform(-.06,.06); co=rnd.choice((0,0,1,1,2,3,4,5)); cont(C(s),Q,(l+rg*2.55 if sg>0 else -l-2.44-rg*2.55),d,k*2.6,f'cont{co}',-sg,fin and (rg==0 or k>0))
+                if fin and rg==0 and rl.random()<.6:                        # armateurs inventés
+                    n,h=(('MARELINE',1.15),('NORDVAG',1.2),('OCEANA',1.4),('TRANSGOLFE',1.),('BOREAL',1.4),('SUDMAR',1.4))[co]; u=d+6.1+rl.choice((-2.6,0,2.4)); c=Q(sg*(l-.012),u,k*2.6+1.38); TXT.append((n,h,c,math.atan2(-r[1]*sg,-r[0]*sg)+math.pi/2,'noir' if co==4 else 'st_blanc',6.4))
     for sg,s0,s1 in ((1,PONT[1]+34,a['F']-46),(-1,PONT[1]+20,a['F']-22),(-1,a['D']-40,PONT[0]-14)):
         s=s0
         while s<s1: rnd.random()<.88 and pile(s+6.5,sg,20.2,4); s+=13.2 if abs(courbe(s))<1/300 else 15 if courbe(s)*sg<0 else 13.4
@@ -240,7 +254,8 @@ def construire():
             for i,x in enumerate(tx): texte(x,.62 if len(tx)>1 else .95,s,l,5.55+h*(1-(i+.5)/len(tx)),-.37,'lettre',w-.7)
     portique(8,[(0,15,1.9,('CARAMBOLAGE',),'st_rouge')],True); portique(395,[(5.4,7.4,1.9,('QUAI EST','PORT'),'bleu_sig')]); portique(905,[(5.4,7.4,1.9,('PONT DU LARGE','TERMINAL'),'bleu_sig')]); portique(1500,[(5.4,7.4,1.9,('VIEILLE VILLE',),'bleu_sig')]); portique(1760,[(5.4,7.4,1.9,('TUNNEL DU FORT','CENTRE'),'bleu_sig')]); portique(2300,[(5.4,7.4,1.9,('GRAND BOULEVARD',),'bleu_sig')])
     # ---------------------------------------------------------------- mobilier
-    def pr(t,s_,l,rot=0,**k): p,tg=at(s_,l); a_=math.atan2(tg[0],-tg[1]) if l>0 else math.atan2(-tg[0],tg[1]); LV['props'].append(dict(t=t,x=round(p[0],3),y=round(p[1],3),r=round((a_+rot+math.pi)%(2*math.pi)-math.pi,3),z=round(p[2]+k.pop('h',.15),3),**k))
+    PO=[]
+    def pr(t,s_,l,rot=0,**k): PO.append((s_,l,t)); p,tg=at(s_,l); a_=math.atan2(tg[0],-tg[1]) if l>0 else math.atan2(-tg[0],tg[1]); LV['props'].append(dict(t=t,x=round(p[0],3),y=round(p[1],3),r=round((a_+rot+math.pi)%(2*math.pi)-math.pi,3),z=round(p[2]+k.pop('h',.15),3),**k))
     zone=lambda s,sg:next((k for x,y,k in (DROITE if sg>0 else GAUCHE) if x<=s<y),'rue'); libre=lambda s,sg:not any(g==sg and j-1.5<s<j+14.5 for g,j in IMP)
     for sg in (1,-1):
         for s in np.arange(14 if sg>0 else 28,LONG-8,28.):
@@ -255,6 +270,13 @@ def construire():
         for s in np.arange(17,LONG-10,24.):
             pr('plaque',s+rnd.uniform(-7,7),rnd.choice([-5.4,5.6,1.9,-8.6,8.9])+rnd.uniform(-.3,.3),rnd.random()*6,h=.006); zone(s,sg) in('rue','quai') and pr('avaloir',s+3,sg*10.72,h=.006)
     for s in (330,1180+470,2120): pr('shelter',s,13.6,math.pi)
+    rg_=random.Random(77)                                                   # voitures garées sur le trottoir, entre les arbres et les lampadaires
+    for sg in (1,-1):
+        s=12.
+        while s<LONG-12:
+            if all(zone((s+d)%LONG,sg)=='rue' for d in (-34,-15,-3,3,15,34)) and libre(s-2,sg) and libre(s+3,sg) and all(l*sg<0 or abs(l)>13.5 or abs(l)<11 or abs(q-s)>3. for q,l,_ in PO) and all(abs(q-s)>5. for q,l,t in PO if l*sg>0 and t=='shelter') and rg_.random()<.62:
+                pr('gare%d'%rg_.choice((0,0,1,1,2,2,3,3,4,5)),s,sg*(12.42+rg_.uniform(-.06,.06)),(math.pi if rg_.random()<.8 else 0)+rg_.uniform(-.025,.025)); s+=5.6
+            else: s+=1.3
     # ----------------------------------------------------------------
     for k,m in ch.items(): m.f and m.make('ville_'+k,MATS)
     for k,m in sol.items(): m.f and m.make('sol_'+k,MATS)

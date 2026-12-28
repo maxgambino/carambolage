@@ -98,7 +98,7 @@ Chaque script de `blender/` se lance séparément, par exemple `python cars.py` 
 - `circuit.sh` : le circuit (boulevard, quai, pont, port, vieille ville, tunnel), sa lumière et son export, environ 10 minutes ; le tracé est dans `piste.py`
 - `feu.sh` : simulation puis rendu des explosions et des flammes (15 à 25 minutes sur 4 cœurs)
 
-`tole.py` froisse la feuille de tôle qui sert de relief aux carrosseries abîmées, `bonus.py` modélise les bonus et leurs icônes, `eclats.py` fabrique les débris et les fissures du pare-brise. `interiors.py` fabrique l'intérieur des boutiques et des appartements visibles derrière les vitres. Certains scripts contiennent des chemins absolus (`/home/user/carambolage`) à adapter.
+`roues.py` fabrique les roues (jante usinée, disque percé, étrier fixe, voile flou pour la vitesse), `arbres.py` les platanes et les palmiers, dont les branches poussent vers la lumière disponible et dont les rameaux sont rendus par Cycles, `usure.py` les réparations et les fissures de la chaussée. `tole.py` froisse la feuille de tôle qui sert de relief aux carrosseries abîmées, `bonus.py` modélise les bonus et leurs icônes, `eclats.py` fabrique les débris et les fissures du pare-brise. `interiors.py` fabrique l'intérieur des boutiques et des appartements visibles derrière les vitres. Certains scripts contiennent des chemins absolus (`/home/user/carambolage`) à adapter.
 
 ## Tests
 
@@ -159,7 +159,9 @@ Three.js (licence MIT) et Rapier (licence Apache 2.0). Les textes sont dans `web
 
 `web/js/eclairage.js` dessine les halos des lampes et donne à `Optique` les sources les plus utiles. L'ombre des nuages glisse sur la ville (`nuage` dans `lib.js`). Un grain très léger, l'accentuation, le contraste et les teintes sont dans la dernière passe, `fin`, de `main.js` ; le flou de vitesse n'y touche que les bords. Si l'ordinateur ne suit pas, `quality()` retire d'abord des effets et ne baisse la définition qu'en dernier (`dev/qualite.cjs` le vérifie avec des cadences simulées).
 
-La chaussée a des plaques d'eau et un bitume lustré (`SOL` dans `world.js`) ; elle écrit son pouvoir réfléchissant dans l'alpha de l'image. À chaque image, seul le mobilier visible ou capable de porter une ombre proche est envoyé à la carte graphique (`montreMobilier`). Quand la carte graphique ne suit pas, `quality` dans `main.js` allège par paliers : finesse, reflets des carrosseries, lissage, reflets de la chaussée, puis toute la passe.
+La peinture des voitures a des paillettes, une couleur qui s'assombrit sur les bords et un vernis qui reflète la rue (`uber` dans `lib.js`). Une ombre de contact ancre la caisse et chaque roue au sol (`fx.js`).
+
+La chaussée a des plaques d'eau, un bitume lustré, des joints de bitume, des fissures et des traces de gomme (`SOL` dans `world.js`) ; elle écrit son pouvoir réfléchissant dans l'alpha de l'image. À chaque image, seul le mobilier visible ou capable de porter une ombre proche est envoyé à la carte graphique (`montreMobilier`). Quand la carte graphique ne suit pas, `quality` dans `main.js` allège par paliers : finesse, reflets des carrosseries, lissage, reflets de la chaussée, puis toute la passe.
 
 ## Le feu et la réaction en chaîne
 

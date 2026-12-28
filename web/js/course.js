@@ -18,7 +18,7 @@ const pousse = (V, turbo) => { const t = PUISSANCE[+turbo], x = clamp(V, 0, 94.9
 /** ce que coûte un choc contre le décor, selon la vitesse perdue (m/s) : comme l'énergie, deux fois plus vite fait quatre fois plus mal. On peut frotter, pas s'écraser */
 const dur_ = vn => .21 * Math.max(0, vn - 1) ** 2;
 /** mobilier scellé dans le trottoir : il casse, mais il se paie */
-const SCELLE = new Set(['tree', 'lamp', 'signal', 'bollard', 'shelter', 'pump', 'morris', 'kiosque', 'mailbox', 'cabinet', 'bench']);
+const SCELLE = new Set(['tree', 'palm', 'lamp', 'signal', 'bollard', 'shelter', 'pump', 'morris', 'kiosque', 'mailbox', 'cabinet', 'bench']);
 const FATAL = { mur: 24, face: 29, lourd: 25, dos: 36, pilote: 20 };
 /** vitesse d'un coup de volant, en travers de la route (m/s) */
 const ELAN = 6.5;
@@ -232,7 +232,7 @@ if (r.joueur && !this.auto) this.ripe(v, c, f, -n); else { v.rb.setLinvel({ x: q
     else { const L = c > 0 ? 'R' : 'L'; if (passe(.35)) F.detach(v, 'mirror_' + L, 3); if (passe(.6)) this.h.vitres(v); if (passe(.85)) F.ajar(v, 'door_F' + L, rand(.25, .5)); }
   }
   /** du mobilier fauché : la voiture ralentit et s'abîme selon ce qu'elle renverse */
-  mobilier(v, o) { if (o.tape > this.t - 1) return; o.tape = this.t; const m = Math.min((MEUBLES[o.t]?.[0] || 20) * (SCELLE.has(o.t) ? 3 : 1), 1000), s = v.vel.length(), l = v.rb.linvel(), f = 1 - m / (m + 1320) * .6; if (o.rb && s > 9) { const q = v.tr, c = Math.sign((o.x - v.pos.x) * -v.fz + (o.z - v.pos.z) * v.fx) || Math.sign(q.l) || 1, k = Math.min(s * .16, 9) + 2; o.rb.setLinvel({ x: l.x * .85 - v.fz * c * k, y: 3 + s * .07, z: l.z * .85 + v.fx * c * k }, true); o.rb.setAngvel({ x: rand(-4, 4), y: rand(-5, 5), z: rand(-4, 4) }, true); } v.rb.setLinvel({ x: l.x * f, y: l.y, z: l.z * f }, true); if (v.cr.joueur) this.h.G.shake = Math.max(this.h.G.shake, clamp(m * s * .00005, .04, .8)); this.blesse(clamp(m * s * .0006, 0, 32), 'decor', v.cr, 0); }
+  mobilier(v, o) { if (o.tape > this.t - 1) return; o.tape = this.t; const m = Math.min((MEUBLES[o.t]?.[0] || 20) * (SCELLE.has(o.t) ? 3 : 1), 1000), s = v.vel.length(), l = v.rb.linvel(), f = 1 - m / (m + 1320) * .6; if (o.rb && s > 9) { const q = v.tr, c = Math.sign((o.x - v.pos.x) * -v.fz + (o.z - v.pos.z) * v.fx) || Math.sign(q.l) || 1, gr = o.t.startsWith('gare'), w = gr ? .12 : 1, k = (Math.min(s * .16, 9) + 2) * (gr ? .7 : 1); o.rb.setLinvel({ x: l.x * .85 - v.fz * c * k, y: gr ? .6 + s * .025 : 3 + s * .07, z: l.z * .85 + v.fx * c * k }, true); o.rb.setAngvel({ x: rand(-4, 4) * w, y: rand(-5, 5) * (gr ? .5 : 1), z: rand(-4, 4) * w }, true); } v.rb.setLinvel({ x: l.x * f, y: l.y, z: l.z * f }, true); if (v.cr.joueur) this.h.G.shake = Math.max(this.h.G.shake, clamp(m * s * .00005, .04, .8)); this.blesse(clamp(m * s * .0006, 0, 32), 'decor', v.cr, 0); }
   /** arbre ou obstacle fixe planté sur le trottoir (les murs sont traités par frotte) */
   obstacle(r, dir, pt) { const v = r.v, q = v.tr, h = pt.y - q.y, L = Math.abs((pt.x - v.pos.x) * -q.fz + (pt.z - v.pos.z) * q.fx + q.l); if (Math.abs(dir.y) > .6 || h < .35 || L < 12.4 || L > this.p.mur(q.s, q.l) - .8 || r.arbre > this.t - .5) return; r.arbre = this.t; const vn = Math.abs(v.prevV.x * dir.x + v.prevV.z * dir.z); if (vn > FATAL.mur && r.fan <= 0) { this.epave(v, 'arbre'); this.h.wreck(v); } else this.blesse(dur_(vn) * 1.2, 'arbre', r, 0); }
   /** un pilote contre le trafic : la vitesse perdue dépend des masses et de l'angle ; de face ou contre un poids lourd, c'est l'accident */
