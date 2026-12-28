@@ -157,7 +157,7 @@ Three.js (licence MIT) et Rapier (licence Apache 2.0). Les textes sont dans `web
 - les reflets des carrosseries (`Reflets`) : la rue autour du joueur est filmée sur un cube, une face par image
 - la passe `Optique`, à demi-définition : reflets de la rue sur la chaussée, ombre dans les creux, lumière qui rebondit d'une surface à l'autre, ombre fine vers le soleil, phares et lampadaires, rayons du soleil, puis recomposition guidée par la profondeur
 
-`web/js/eclairage.js` dessine les halos des lampes et donne à `Optique` les sources les plus utiles. L'ombre des nuages glisse sur la ville (`nuage` dans `lib.js`). Le grain de pellicule, le contraste et les teintes sont dans la dernière passe, `fin`, de `main.js`.
+`web/js/eclairage.js` dessine les halos des lampes et donne à `Optique` les sources les plus utiles. L'ombre des nuages glisse sur la ville (`nuage` dans `lib.js`). Un grain très léger, l'accentuation, le contraste et les teintes sont dans la dernière passe, `fin`, de `main.js` ; le flou de vitesse n'y touche que les bords. Si l'ordinateur ne suit pas, `quality()` retire d'abord des effets et ne baisse la définition qu'en dernier (`dev/qualite.cjs` le vérifie avec des cadences simulées).
 
 La chaussée a des plaques d'eau et un bitume lustré (`SOL` dans `world.js`) ; elle écrit son pouvoir réfléchissant dans l'alpha de l'image. À chaque image, seul le mobilier visible ou capable de porter une ombre proche est envoyé à la carte graphique (`montreMobilier`). Quand la carte graphique ne suit pas, `quality` dans `main.js` allège par paliers : finesse, reflets des carrosseries, lissage, reflets de la chaussée, puis toute la passe.
 
