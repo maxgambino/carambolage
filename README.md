@@ -26,7 +26,7 @@ Puis ouvrir http://localhost:8000.
 
 Le turbo se gagne en prenant des risques : frôler, rouler à contresens, déraper, rester dans l'aspiration. Pousser un rival dans un mur, dans le trafic ou à la mer compte comme un takedown : le turbo se remplit et la réserve s'agrandit. Même accidenté, on peut diriger sa carcasse vers un rival.
 
-La voiture suit la route seule : on ne gère que la gauche, la droite et le turbo. Les chocs plient la tôle et arrachent des pièces, mais seuls un vrai face-à-face, un poids lourd pris à pleine vitesse ou un mur percuté de front provoquent un accident (`mortel` et `encaisse` dans `web/js/course.js`).
+La conduite de la voiture du joueur est un modèle arcade direct (`pilote` dans `web/js/course.js`) : ↑ accélère, ↓ freine ou fait déraper en tournant, ← → tournent le cap, Espace ou Maj pour le turbo. Elle bouscule le trafic sans être déviée ; un accident demande un poids lourd de plein fouet, ou deux gros chocs de face coup sur coup (`percute`). La tôle marque jusqu'à un plafond (`usure`). `dev/conduite.cjs` mesure les réactions au clavier.
 
 Trois épreuves, décrites en haut de `web/js/course.js` : Sprint du port, La chasse, À rebours.
 

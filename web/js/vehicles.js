@@ -91,13 +91,13 @@ export class Fleet {
         const vx = lv.x + av.y * pz - av.z * py, vy = lv.y + av.z * px - av.x * pz, vz = lv.z + av.x * py - av.y * px, vu = vx * _u.x + vy * _u.y + vz * _u.z;
         let N = Math.max(0, k * comp - c * vu); N = Math.min(N, v.m * 9.81 * 2.2); w.n = N; let fx = _u.x * N, fy = _u.y * N, fz = _u.z * N;
         const st = w.w.front ? v.steer : 0, cs = Math.cos(st), sn = Math.sin(st), dx = _f.x * cs + _r.x * sn, dy = _f.y * cs + _r.y * sn, dz = _f.z * cs + _r.z * sn, sx = _r.x * cs - _f.x * sn, sy = _r.y * cs - _f.y * sn, sz = _r.z * cs - _f.z * sn;
-        const vl = vx * dx + vy * dy + vz * dz, vs = vx * sx + vy * sy + vz * sz, me = v.m / nW / dt; let fs = -vs * me * .55, fl = v.drive * v.m / nW - vl * v.m / nW * .02; if (v.brake) fl += clamp(-vl * me * .6, -v.brake * N, v.brake * N);
-        const mx = N * v.grip * (w.w.front ? 1 : v.arr ?? 1), l = Math.hypot(fs, fl); w.slip = l > mx && Math.abs(vs) + Math.abs(v.brake ? vl : 0) > 3 ? 1 : 0; if (l > mx) { fs *= mx / l; fl *= mx / l; }
+        const vl = vx * dx + vy * dy + vz * dz, vs = vx * sx + vy * sy + vz * sz, me = v.m / nW / dt; let fs = -vs * me * .55, fl = v.drive * v.m / nW - vl * v.m / nW * .02; if (v.arcade) fs = fl = 0; else if (v.brake) fl += clamp(-vl * me * .6, -v.brake * N, v.brake * N);
+        const mx = N * v.grip * (w.w.front ? 1 : v.arr ?? 1), l = Math.hypot(fs, fl); w.slip = l > mx && Math.abs(vs) + Math.abs(v.brake ? vl : 0) > 3 ? 1 : 0; if (l > mx) { fs *= mx / l; fl *= mx / l; } if (v.arcade) w.slip = v.glisse && !w.w.front ? 1 : 0;
         const ax = dx * fl + sx * fs, ay = dy * fl + sy * fs, az = dz * fl + sz * fs, lift = .62 * py; fx += ax; fy += ay; fz += az; const qy = lift; _F.x += fx; _F.y += fy; _F.z += fz;
         const nx = _u.x * N, ny = _u.y * N, nz = _u.z * N; _T.x += py * nz - pz * ny + qy * az - pz * ay; _T.y += pz * nx - px * nz + pz * ax - px * az; _T.z += px * ny - py * nx + px * ay - qy * ax;
         w.rot -= vl * dt / R;
       }
-      if (_F.x || _F.y || _F.z) { rb.applyImpulse(_v.copy(_F).multiplyScalar(dt), false); rb.applyTorqueImpulse(_v.copy(_T).multiplyScalar(dt), false); }
+      if (!v.arcade && (_F.x || _F.y || _F.z)) { rb.applyImpulse(_v.copy(_F).multiplyScalar(dt), false); rb.applyTorqueImpulse(_v.copy(_T).multiplyScalar(dt), false); }
       if (v.wrecked && !v.air) v.brake = v.player ? .3 : v.lockW ?? .5;
     }
   }
@@ -148,7 +148,7 @@ export class Fleet {
   sync(dt) {
     for (const k in this.wheelInst) this.wheelInst[k].count = 0; let budget = 5;
     for (const v of this.list) {
-      const t = v.rb.translation(), r = v.rb.rotation(); v.pos.set(t.x, t.y, t.z); v.quat.set(r.x, r.y, r.z, r.w); v.mesh.position.copy(v.pos); v.mesh.quaternion.copy(v.quat); if (v.dirty && budget-- > 0) this.normals(v); v.mesh.updateMatrix(); v.mesh.updateMatrixWorld(); const d2 = v.pos.distanceToSquared(this.eye), far = d2 > (this.leger ? 500 : 2500); v.ombre.visible = !v.own && !far; v.mesh.castShadow = v.own ? d2 < (this.leger ? 300 : 1200) : far; if (!v.own) v.mesh.geometry = far ? v.M.low : v.M.body;
+      const t = v.rb.translation(), r = v.rb.rotation(); v.pos.set(t.x, t.y, t.z); v.quat.set(r.x, r.y, r.z, r.w); v.mesh.position.copy(v.pos); v.mesh.quaternion.copy(v.quat); if (v.penche) v.mesh.quaternion.multiply(_q.setFromEuler(_e.set(v.penche[1], 0, v.penche[0]))); if (v.dirty && budget-- > 0) this.normals(v); v.mesh.updateMatrix(); v.mesh.updateMatrixWorld(); const d2 = v.pos.distanceToSquared(this.eye), far = d2 > (this.leger ? 500 : 2500); v.ombre.visible = !v.own && !far; v.mesh.castShadow = v.own ? d2 < (this.leger ? 300 : 1200) : far; if (!v.own) v.mesh.geometry = far ? v.M.low : v.M.body;
       const loin = d2 > (this.leger ? 300 : 900); for (const w of v.wheels) { const im = this.wheelInst[v.type + w.i + (loin ? 'l' : '')], om = this.wheelInst[v.type + w.i + 'o']; if (im.count >= 84) continue; if (w.body) { const a = w.body.translation(), b = w.body.rotation(); _m.compose(_p.set(a.x, a.y, a.z), _q.set(b.x, b.y, b.z, b.w), _v.set(1, 1, 1)); } else { w.y = lerp(w.y, w.w.r + w.comp - .12, .5); _q.setFromEuler(_e.set(w.rot, (w.w.front ? -v.steer : 0) + (w.toe || 0), w.tilt || 0, 'YXZ')); _m.compose(_p.set(w.x, w.y, w.z), _q, _v.set(1, 1, 1)).premultiply(v.mesh.matrixWorld); } im.setMatrixAt(im.count++, _m); if (!loin && om.count < 84) om.setMatrixAt(om.count++, _m); }
     }
     for (const k in this.wheelInst) this.wheelInst[k].instanceMatrix.needsUpdate = true;
