@@ -2,13 +2,13 @@
 import { clamp, lerp, rand, rng } from './lib.js';
 import { SPEC } from './vehicles.js';
 import { LANES, idm } from './traffic.js';
-const MIX = ['sedan', 'hatch', 'suv', 'sedan', 'van', 'taxi', 'hatch', 'sedan', 'suv', 'hatch', 'taxi', 'truck', 'sedan', 'suv', 'van', 'bus', 'hatch', 'sedan', 'tanker'], LOIN = 300;
+const MIX = ['sedan', 'hatch', 'suv', 'sedan', 'van', 'taxi', 'hatch', 'sedan', 'suv', 'hatch', 'taxi', 'truck', 'sedan', 'suv', 'van', 'bus', 'hatch', 'sedan', 'tanker'], LOIN = 430;
 export class Flux {
   /** h : visible(x, z), horn(v, durée) */
   constructor(h) { this.h = h; this.n = 0; }
   pose(F, p, d0, lite, dense = 1) { this.F = F; this.p = p; this.cap = lite ? 12 : 16; this.dense = dense; this.r = rng(this.seed = (this.seed || 77) + 1); this.L = []; for (const dir of [1, -1]) for (let l = 0; l < 3; l++) this.L.push({ dir, l, c: d0 + 150 + this.r() * 150 }); }
   car(type, d, dir, lane) {
-    const r = this.r, lourd = SPEC[type].m > 3000, l = LANES[lane] * dir, o = this.p.at(d, l), v0 = (lourd ? 15 : 17.5) + r() * 3 - lane;
+    const r = this.r, lourd = SPEC[type].m > 3000, l = LANES[lane] * dir, o = this.p.at(d, l), v0 = (lourd ? 17 : 21) + r() * 4 - lane;
     const v = this.F.add(type, o.x, o.y + .03, o.z, Math.atan2(-o.fx * dir, -o.fz * dir), { speed: v0, ai: { flux: true, dir, lane, lat: l, v0, d, T: .9 + r() * .5, s0: 2.5, acc: lourd ? 1.1 : 2, mu: lourd ? .5 : .78, react: .35 + r() * .6, haz: 0, horn: r() < .7, a: 0, mode: 'drive' } }); v.grip = 1.1; if (lourd) v.rb.setDominanceGroup(1); return v;
   }
   bump(v) { const a = v.ai; if (a) { a.haz = Math.max(a.haz, 4); a.peur = 1.2; } }
@@ -29,8 +29,8 @@ export class Flux {
       if (a.haz > 0) a.haz -= dt; const u = v.mat.userData.u, on = (this.n / 60 + v.id * .37) % .78 < .42 ? 1 : 0; u.uTail.value = v.brake > .06 ? 3.4 : 1; u.uBlink.value.set(a.haz > 0 ? on : 0, a.haz > 0 ? on : 0);
     }
     for (const q of this.L) {
-      q.c += q.dir * 17 * dt * .8; if (q.c < dj + 60) q.c = dj + LOIN; if (nb >= this.cap || q.c > dj + LOIN) continue; const s = q.c, l = LANES[q.l] * q.dir; let ok = true; for (const v of F.list) if (v.tr && Math.abs(p.ecart(v.tr.s, s)) < 14 && Math.abs(v.tr.l - l) < 2.6) { ok = false; break; }
-      const o = p.at(s, l, _o); if (ok && !(q.c < dj + LOIN - 40 && this.h.visible(o.x, o.z))) { let t = MIX[this.r() * MIX.length | 0]; if (q.dir > 0 && q.l < 2 && SPEC[t].m > 3000) t = 'suv'; if (t === 'tanker' && F.list.some(v => v.S.fuel)) t = 'truck'; const v = this.car(t, s, q.dir, q.l); this.h.repere(v); nb++; } q.c += (150 + this.r() * 200) / this.dense * (q.l === 1 ? 1.25 : 1);
+      q.c += q.dir * 20 * dt * .8; if (q.c < dj + 60) q.c = dj + LOIN; if (nb >= this.cap || q.c > dj + LOIN) continue; const s = q.c, l = LANES[q.l] * q.dir; let ok = true; for (const v of F.list) if (v.tr && Math.abs(p.ecart(v.tr.s, s)) < 14 && Math.abs(v.tr.l - l) < 2.6) { ok = false; break; }
+      const o = p.at(s, l, _o); if (ok && !(q.c < dj + LOIN - 40 && this.h.visible(o.x, o.z))) { let t = MIX[this.r() * MIX.length | 0]; if (q.dir > 0 && q.l < 2 && SPEC[t].m > 3000) t = 'suv'; if (t === 'tanker' && F.list.some(v => v.S.fuel)) t = 'truck'; const v = this.car(t, s, q.dir, q.l); this.h.repere(v); nb++; } q.c += (200 + this.r() * 260) / this.dense * (q.l === 1 ? 1.25 : 1);
     }
   }
 }
