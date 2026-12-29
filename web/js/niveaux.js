@@ -27,6 +27,8 @@ export function garde(id, score, med) { const o = S[id] || {}, rec = score > (o.
 export const PEINTURES = [['Rouge', 0xb00d08, 1], ['Noir', 0x0b0c0f, 2], ['Blanc', 0xe9e9e4, 3], ['Citron', 0x9fd012, 4], ['Turquoise', 0x05a5ad, 6], ['Rose', 0xe0247f, 8], ['Cuivre', 0xa3450f, 10], ['Or', 0xc99a1a, 13]];
 const seuil = n => 300 * n * (n - 1) / 2 + 200 * (n - 1);
 export function pilote() { const o = S.pilote || {}, xp = o.xp || 0; let n = 1; while (xp >= seuil(n + 1)) n++; return { xp, n, part: (xp - seuil(n)) / (seuil(n + 1) - seuil(n)), reste: seuil(n + 1) - xp, p: o.p || 0 }; }
+/** réglage d'image trouvé pour cet ordinateur */
+export const imageRetenue = () => S.image || 0, retientImage = n => { S.image = n; ecrit(); };
 const ecrit = () => { try { localStorage.setItem(CLE, JSON.stringify(S)); } catch { } };
 export function gagneXp(x) { const a = pilote().n; S.pilote = { ...S.pilote, xp: (S.pilote?.xp || 0) + Math.round(x) }; ecrit(); const b = pilote().n; return { a, b, neuves: PEINTURES.filter(p => p[2] > a && p[2] <= b).map(p => p[0]) }; }
 export function peint(i) { S.pilote = { ...S.pilote, p: i }; ecrit(); }

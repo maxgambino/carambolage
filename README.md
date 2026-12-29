@@ -124,6 +124,7 @@ Pour contrôler l'image et le son :
 - `node volantc.cjs [0-3]`, `node humainc.cjs <0-3>` : le volant en carrefour, et des parties conduites comme une personne
 - `node clavier.cjs` : vraies touches du navigateur, avec chevauchement gauche et droite
 - `node attaques.cjs` : ce que vaut chaque attaque, dans les deux sens
+- `node fluide.cjs`, `node camera.cjs`, `node camcrash.cjs`, `node charge.cjs` : fluidité (durée du calcul par image, temps figé par les chocs), à-coups de caméra et obstacles devant l'objectif, en course puis sur beaucoup de carambolages d'affilée ; charge de la carte graphique et shaders préparés trop tard
 - `node muret.cjs`, `node traverse.cjs`, `node envers.cjs`, `node bouts.cjs` : la voiture ne colle pas aux murs ni aux rétrécissements, ne les traverse pas, casse quand il faut, et se remet dans le sens
 - `node regime.cjs sortie.wav` : enregistre le son du moteur sur un parcours type
 - `node derap.cjs` : un dérapage dans chaque virage
@@ -155,6 +156,8 @@ Three.js (licence MIT) et Rapier (licence Apache 2.0). Les textes sont dans `web
 - le ciel (`coupole`) : de vrais nuages en volume, éclairés par le soleil de la scène et rendus par Cycles (`blender/ciel.py`, puis `ciel_encode.py` qui les range dans une image légère)
 - les reflets des carrosseries (`Reflets`) : la rue autour du joueur est filmée sur un cube, une face par image
 - la passe `Optique`, à demi-définition : reflets de la rue sur la chaussée, ombre dans les creux, lumière qui rebondit d'une surface à l'autre, ombre fine vers le soleil, phares et lampadaires, rayons du soleil, puis recomposition guidée par la profondeur
+
+Fluidité, dans `main.js` : `cadence` rend l'horloge régulière, `chauffe` dessine une fois tout ce qui peut apparaître avant le départ, `quality` vise 60 images par seconde et retient le réglage trouvé (`niveau`, de 0 à 7).
 
 `web/js/eclairage.js` dessine les halos des lampes et donne à `Optique` les sources les plus utiles. L'ombre des nuages glisse sur la ville (`nuage` dans `lib.js`). Un grain très léger, l'accentuation, le contraste et les teintes sont dans la dernière passe, `fin`, de `main.js` ; le flou de vitesse n'y touche que les bords. Si l'ordinateur ne suit pas, `quality()` retire d'abord des effets et ne baisse la définition qu'en dernier (`dev/qualite.cjs` le vérifie avec des cadences simulées).
 
